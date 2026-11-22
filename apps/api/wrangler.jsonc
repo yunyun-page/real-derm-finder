@@ -11,7 +11,8 @@
   },
   "kv_namespaces": [
     {
-      "binding": "SKIN_KV"
+      "binding": "SKIN_KV",
+      "id": "46e1a713312a46a4b6d4f7595c111e3e"
     }
   ],
   "triggers": {
