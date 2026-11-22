@@ -129,12 +129,11 @@ export function InteractiveMap({
       if (!Number.isFinite(hosp.lat) || !Number.isFinite(hosp.lng)) continue;
 
       const isSelected = selectedHospital?.id === hosp.id;
-      const shortName = hosp.name.length > 12 ? `${hosp.name.slice(0, 12)}…` : hosp.name;
-      const pinText = isSelected ? escapeHtml(shortName) : `전문의 ${hosp.specialistCount}`;
+      const safeName = escapeHtml(hosp.name);
 
       const icon = L.divIcon({
         className: 'derm-pin-wrapper',
-        html: `<div class="derm-pin ${isSelected ? 'derm-pin--selected' : ''}">${pinText}</div>`,
+        html: `<div class="derm-pin ${isSelected ? 'derm-pin--selected' : ''}"><span class="derm-pin-label">${safeName}</span></div>`,
         iconSize: [0, 0],
         iconAnchor: [0, 0],
       });

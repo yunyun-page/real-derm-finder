@@ -11,6 +11,7 @@ import { useBookmarks } from './hooks/useBookmarks';
 import { useToast } from './hooks/useToast';
 import { calculateDistance, reverseGeocode, getRegionCoords } from './utils/location';
 import {
+  type FetchDermatologistsResult,
   fetchNearbyDermatologists,
   findFallbackHospitalById,
   getAllFallbackHospitals,
@@ -84,10 +85,19 @@ export function App() {
 
   const [hospitals, setHospitals] = useState<Hospital[]>([]);
   const [isLoadingHospitals, setIsLoadingHospitals] = useState<boolean>(true);
+  const [dataUpdatedAt, setDataUpdatedAt] = useState<string | null>(null);
+  const [isFallbackData, setIsFallbackData] = useState<boolean>(false);
   const [radiusKm, setRadiusKm] = useState<number>(5);
 
   const requestIdRef = useRef<number>(0);
   const modalHistoryPushedRef = useRef<boolean>(false);
+
+  const applyFetchMeta = useCallback((result: FetchDermatologistsResult) => {
+    if (result.updatedAt) {
+      setDataUpdatedAt(result.updatedAt);
+    }
+    setIsFallbackData(result.source === 'fallback');
+  }, []);
 
   const mapFocusCoords = useMemo(() => {
     const q = searchQuery.trim();
@@ -99,25 +109,29 @@ export function App() {
   }, [searchQuery, userCoords]);
 
   // 비동기 심평원 병원 목록 조회 (최신 요청만 반영하여 레이스 컨디션 방지)
-  const loadHospitals = useCallback(async (lat: number, lng: number, rKm: number) => {
-    const reqId = ++requestIdRef.current;
-    setIsLoadingHospitals(true);
-    try {
-      const list = await fetchNearbyDermatologists(lat, lng, rKm * 1000);
-      if (reqId === requestIdRef.current) {
-        setHospitals(list);
+  const loadHospitals = useCallback(
+    async (lat: number, lng: number, rKm: number) => {
+      const reqId = ++requestIdRef.current;
+      setIsLoadingHospitals(true);
+      try {
+        const result = await fetchNearbyDermatologists(lat, lng, rKm * 1000);
+        if (reqId === requestIdRef.current) {
+          setHospitals(result.hospitals);
+          applyFetchMeta(result);
+        }
+      } catch (err) {
+        console.error('[HIRA] Failed to fetch hospitals:', err);
+        if (reqId === requestIdRef.current) {
+          setHospitals([]);
+        }
+      } finally {
+        if (reqId === requestIdRef.current) {
+          setIsLoadingHospitals(false);
+        }
       }
-    } catch (err) {
-      console.error('[HIRA] Failed to fetch hospitals:', err);
-      if (reqId === requestIdRef.current) {
-        setHospitals([]);
-      }
-    } finally {
-      if (reqId === requestIdRef.current) {
-        setIsLoadingHospitals(false);
-      }
-    }
-  }, []);
+    },
+    [applyFetchMeta]
+  );
 
   // 앱 진입 시 초기 데이터 및 GPS 위치 로드
   useEffect(() => {
@@ -125,9 +139,10 @@ export function App() {
 
     const initialReqId = ++requestIdRef.current;
     fetchNearbyDermatologists(DEFAULT_COORDS.lat, DEFAULT_COORDS.lng, 5000)
-      .then((initialList) => {
+      .then((result) => {
         if (!isMounted || initialReqId !== requestIdRef.current) return;
-        setHospitals(initialList);
+        setHospitals(result.hospitals);
+        applyFetchMeta(result);
         setIsLoadingHospitals(false);
       })
       .catch(() => {
@@ -154,7 +169,7 @@ export function App() {
         const gpsReqId = ++requestIdRef.current;
         setUserCoords({ lat: latitude, lng: longitude });
 
-        const [resolvedName, realHospitals] = await Promise.all([
+        const [resolvedName, result] = await Promise.all([
           reverseGeocode(latitude, longitude),
           fetchNearbyDermatologists(latitude, longitude, 5000),
         ]);
@@ -163,7 +178,8 @@ export function App() {
         setIsLocating(false);
 
         if (gpsReqId === requestIdRef.current) {
-          setHospitals(realHospitals);
+          setHospitals(result.hospitals);
+          applyFetchMeta(result);
           setIsLoadingHospitals(false);
         }
       },
@@ -188,7 +204,7 @@ export function App() {
     return () => {
       isMounted = false;
     };
-  }, [showToast]);
+  }, [applyFetchMeta, showToast]);
 
   // 수동 GPS 재측정
   const handleRefreshLocation = useCallback(() => {
@@ -258,17 +274,18 @@ export function App() {
     const timer = window.setTimeout(async () => {
       setIsLoadingHospitals(true);
       try {
-        const regionHospitals = await fetchNearbyDermatologists(
+        const result = await fetchNearbyDermatologists(
           matchedRegion.lat,
           matchedRegion.lng,
           10000
         );
         if (!isMounted) return;
 
+        applyFetchMeta(result);
         setHospitals((prev) => {
           const map = new Map<string, Hospital>();
           for (const h of prev) map.set(h.id, h);
-          for (const h of regionHospitals) map.set(h.id, h);
+          for (const h of result.hospitals) map.set(h.id, h);
           return Array.from(map.values());
         });
       } catch (err) {
@@ -282,7 +299,7 @@ export function App() {
       isMounted = false;
       window.clearTimeout(timer);
     };
-  }, [searchQuery]);
+  }, [applyFetchMeta, searchQuery]);
 
   // 브라우저 뒤로가기(popstate)로 상세 모달 닫기
   useEffect(() => {
@@ -449,6 +466,8 @@ export function App() {
             onViewModeChange={setViewMode}
             isDark={isDark}
             onToggleTheme={toggleTheme}
+            dataUpdatedAt={dataUpdatedAt}
+            isFallbackData={isFallbackData}
           />
 
           <main className="workspace-grid">

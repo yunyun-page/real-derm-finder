@@ -7,6 +7,7 @@ import {
 
 export const KV_CACHE_KEY = 'hira:dermatologists:v1';
 export const LEGACY_KV_CACHE_KEY = 'DERM_DATA';
+const LEGACY_KV_TTL_SECONDS = 60 * 60 * 48; // 48시간 (find-real-skin TTL)
 const KV_TTL_SECONDS = 60 * 60 * 48; // 48시간 유지 (일일 Cron 갱신 실패 대비 여유분)
 const PAGE_SIZE = 500;
 const MAX_PAGES = 10;
@@ -124,8 +125,16 @@ export async function readCachedDermatologists(
       return payload;
     }
 
-    const legacyRaw = await kv.get<HiraApiResponse>(LEGACY_KV_CACHE_KEY, 'json');
-    return parseLegacyHiraPayload(legacyRaw, null);
+    const [legacyRaw, keyList] = await Promise.all([
+      kv.get<HiraApiResponse>(LEGACY_KV_CACHE_KEY, 'json'),
+      kv.list({ prefix: LEGACY_KV_CACHE_KEY, limit: 5 }),
+    ]);
+    const keyMeta = keyList.keys.find((k) => k.name === LEGACY_KV_CACHE_KEY);
+    const updatedAt =
+      typeof keyMeta?.expiration === 'number'
+        ? new Date((keyMeta.expiration - LEGACY_KV_TTL_SECONDS) * 1000).toISOString()
+        : null;
+    return parseLegacyHiraPayload(legacyRaw, updatedAt);
   } catch (err) {
     console.error(
       JSON.stringify({

@@ -66,6 +66,12 @@ export function findFallbackHospitalById(
   return match ? hydrateFallbackHospital(match, userLat, userLng) : null;
 }
 
+export interface FetchDermatologistsResult {
+  hospitals: Hospital[];
+  updatedAt: string | null;
+  source: 'kv' | 'hira' | 'fallback';
+}
+
 /**
  * 실시간 피부과 전문의 의원 목록 조회 API (Cloudflare Service Binding /api/hospitals -> 폴백 캐시)
  */
@@ -73,7 +79,7 @@ export async function fetchNearbyDermatologists(
   lat: number,
   lng: number,
   radius = 5000
-): Promise<Hospital[]> {
+): Promise<FetchDermatologistsResult> {
   const queryParams = new URLSearchParams({
     lat: String(lat),
     lng: String(lng),
@@ -88,6 +94,12 @@ export async function fetchNearbyDermatologists(
   const separator = API_BASE_URL.includes('?') ? '&' : '?';
   const url = `${API_BASE_URL}${separator}${queryParams.toString()}`;
 
+  const createFallbackResult = (): FetchDermatologistsResult => ({
+    hospitals: getFallbackHospitals(lat, lng, radius),
+    updatedAt: null,
+    source: 'fallback',
+  });
+
   let payload: HospitalsApiResponse | HiraApiResponse | null = null;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 4000);
@@ -101,24 +113,40 @@ export async function fetchNearbyDermatologists(
       payload = (await response.json()) as HospitalsApiResponse | HiraApiResponse;
     } else {
       console.warn(`[Hospital API] 서버 응답 (${response.status}) -> 내장 폴백 캐시 전환`);
-      return getFallbackHospitals(lat, lng, radius);
+      return createFallbackResult();
     }
   } catch (err) {
     console.warn('[Hospital API] 서버 연결 불가 -> 내장 폴백 캐시로 자동 전환:', err);
-    return getFallbackHospitals(lat, lng, radius);
+    return createFallbackResult();
   } finally {
     clearTimeout(timeoutId);
   }
 
   if (payload && 'hospitals' in payload && Array.isArray(payload.hospitals)) {
-    return payload.hospitals.length > 0 ? payload.hospitals : getFallbackHospitals(lat, lng, radius);
+    const resolvedUpdatedAt = payload.updatedAt ?? null;
+    if (payload.hospitals.length > 0) {
+      return {
+        hospitals: payload.hospitals,
+        updatedAt: resolvedUpdatedAt,
+        source: payload.source === 'hira' ? 'hira' : 'kv',
+      };
+    }
+    return {
+      hospitals: getFallbackHospitals(lat, lng, radius),
+      updatedAt: resolvedUpdatedAt,
+      source: 'fallback',
+    };
   }
 
   const rawItems = (payload as HiraApiResponse | null)?.response?.body?.items?.item;
   const normalized = normalizeHiraItems(rawItems, lat, lng);
   if (normalized.length === 0) {
-    return getFallbackHospitals(lat, lng, radius);
+    return createFallbackResult();
   }
 
-  return normalized;
+  return {
+    hospitals: normalized,
+    updatedAt: null,
+    source: 'hira',
+  };
 }

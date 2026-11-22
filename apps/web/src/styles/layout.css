@@ -69,14 +69,12 @@
   display: block;
 }
 
-.brand-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+.brand-updated {
+  margin-top: 3px;
   font-size: 12px;
-  font-weight: 700;
-  color: var(--brand-primary);
-  margin-bottom: 2px;
+  font-weight: 600;
+  color: var(--color-text-subtle);
+  line-height: 1.3;
 }
 
 .brand-title {
@@ -720,6 +718,14 @@
   border-top: 6px solid #ea580c;
 }
 
+.derm-pin-label {
+  display: block;
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .derm-pin--selected {
   background: #0f172a;
   color: #ffffff;
@@ -727,6 +733,10 @@
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.45);
   transform: translate(-50%, -108%) scale(1.06);
   z-index: 100;
+}
+
+.derm-pin--selected .derm-pin-label {
+  max-width: 210px;
 }
 
 .derm-pin--selected::after {
