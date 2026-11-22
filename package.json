@@ -1,0 +1,27 @@
+{
+  "name": "real-derm-finder-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@real-derm-finder/web",
+    "dev:web": "npm run dev --workspace=@real-derm-finder/web",
+    "dev:api": "npm run dev --workspace=@real-derm-finder/api",
+    "cf:types": "npm run cf:types --workspace=@real-derm-finder/api && npm run cf:types --workspace=@real-derm-finder/web",
+    "typecheck": "npm run typecheck --workspace=@real-derm-finder/shared && npm run typecheck --workspace=@real-derm-finder/api && npm run typecheck --workspace=@real-derm-finder/web",
+    "lint": "oxlint",
+    "build": "npm run build --workspace=@real-derm-finder/web && npm run build --workspace=@real-derm-finder/api",
+    "deploy:dry-run": "npm run deploy:dry-run --workspace=@real-derm-finder/api && npm run deploy:dry-run --workspace=@real-derm-finder/web",
+    "deploy:api": "npm run deploy --workspace=@real-derm-finder/api",
+    "deploy:web": "npm run deploy --workspace=@real-derm-finder/web",
+    "deploy": "npm run deploy:api && npm run deploy:web"
+  },
+  "devDependencies": {
+    "oxlint": "^1.88.0",
+    "typescript": "~6.0.3",
+    "wrangler": "^4.166.0"
+  }
+}

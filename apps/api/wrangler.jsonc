@@ -1,0 +1,31 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "real-derm-finder-api",
+  "main": "./src/index.ts",
+  "compatibility_date": "2026-11-22",
+  "compatibility_flags": ["nodejs_compat"],
+  "upload_source_maps": true,
+  "vars": {
+    "HIRA_ENDPOINT": "https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList",
+    "ALLOWED_ORIGINS": "*"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "SKIN_KV"
+    }
+  ],
+  "triggers": {
+    "crons": ["0 19 * * *"]
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01
+    }
+  }
+}
