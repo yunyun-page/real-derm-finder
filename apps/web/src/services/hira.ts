@@ -29,7 +29,7 @@ function hydrateFallbackHospital(h: Hospital, userLat: number, userLng: number):
 export function getFallbackHospitals(
   lat: number,
   lng: number,
-  radius = 5000
+  radius = 3000
 ): Hospital[] {
   const allList: Hospital[] = (fallbackData as unknown as Hospital[]).map((h) =>
     hydrateFallbackHospital(h, lat, lng)
@@ -78,7 +78,7 @@ export interface FetchDermatologistsResult {
 export async function fetchNearbyDermatologists(
   lat: number,
   lng: number,
-  radius = 5000
+  radius = 3000
 ): Promise<FetchDermatologistsResult> {
   const queryParams = new URLSearchParams({
     lat: String(lat),

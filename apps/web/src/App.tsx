@@ -22,6 +22,8 @@ const DEFAULT_COORDS = {
   lng: 126.9780,
 };
 
+const DEFAULT_RADIUS_KM = 3;
+
 const FALLBACK_SNAPSHOT_DATE = '2026.11.03';
 
 function sortHospitals(list: Hospital[], sortOption: SortOption): Hospital[] {
@@ -114,7 +116,7 @@ export function App() {
   const [isLoadingHospitals, setIsLoadingHospitals] = useState<boolean>(true);
   const [dataUpdatedAt, setDataUpdatedAt] = useState<string | null>(null);
   const [isFallbackData, setIsFallbackData] = useState<boolean>(false);
-  const [radiusKm, setRadiusKm] = useState<number>(5);
+  const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_RADIUS_KM);
 
   const requestIdRef = useRef<number>(0);
   const modalHistoryPushedRef = useRef<boolean>(false);
@@ -165,7 +167,7 @@ export function App() {
     let isMounted = true;
 
     const initialReqId = ++requestIdRef.current;
-    fetchNearbyDermatologists(DEFAULT_COORDS.lat, DEFAULT_COORDS.lng, 5000)
+    fetchNearbyDermatologists(DEFAULT_COORDS.lat, DEFAULT_COORDS.lng, DEFAULT_RADIUS_KM * 1000)
       .then((result) => {
         if (!isMounted || initialReqId !== requestIdRef.current) return;
         setHospitals(result.hospitals);
@@ -198,7 +200,7 @@ export function App() {
 
         const [resolvedName, result] = await Promise.all([
           reverseGeocode(latitude, longitude),
-          fetchNearbyDermatologists(latitude, longitude, 5000),
+          fetchNearbyDermatologists(latitude, longitude, DEFAULT_RADIUS_KM * 1000),
         ]);
         if (!isMounted) return;
         setLocationName(resolvedName);

@@ -71,7 +71,7 @@ async function handleGetHospitals(
   const lat = parseOptionalNumber(url.searchParams.get('lat') ?? url.searchParams.get('yPos'));
   const lng = parseOptionalNumber(url.searchParams.get('lng') ?? url.searchParams.get('xPos'));
   const rawRadius = parseOptionalNumber(url.searchParams.get('radius'));
-  const radius = rawRadius !== null && rawRadius > 0 ? Math.min(rawRadius, 50000) : 5000;
+  const radius = rawRadius !== null && rawRadius > 0 ? Math.min(rawRadius, 50000) : 3000;
 
   // 1. Workers KV 캐시 우선 조회
   const cached = await readCachedDermatologists(env.SKIN_KV);

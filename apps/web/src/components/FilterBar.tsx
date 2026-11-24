@@ -166,7 +166,7 @@ export function FilterBar({
                       >
                         <div className="dropdown-item-row">
                           <span className="dropdown-item-label">
-                            {km}km{km === 5 ? ' (기본)' : ''}
+                            {km}km{km === 3 ? ' (기본)' : ''}
                           </span>
                           {isSelected && (
                             <span style={{ color: 'var(--brand-primary)', display: 'inline-flex' }}>
