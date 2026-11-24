@@ -9,7 +9,7 @@
   "preview_urls": false,
   "vars": {
     "HIRA_ENDPOINT": "https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList",
-    "ALLOWED_ORIGINS": "https://yunyun.page,https://www.yunyun.page,https://real-derm-finder-web.qqeew1234.workers.dev"
+    "ALLOWED_ORIGINS": "https://derm.yunyun.page,https://real-derm-finder-web.qqeew1234.workers.dev"
   },
   "kv_namespaces": [
     {
