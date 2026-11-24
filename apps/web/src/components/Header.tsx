@@ -10,24 +10,6 @@ import {
   SunIcon,
 } from './icons';
 
-function formatUpdatedDateKst(isoString: string | null): string {
-  if (!isoString) return '';
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) return '';
-
-  const parts = new Intl.DateTimeFormat('ko-KR', {
-    timeZone: 'Asia/Seoul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date);
-
-  const year = parts.find((p) => p.type === 'year')?.value;
-  const month = parts.find((p) => p.type === 'month')?.value;
-  const day = parts.find((p) => p.type === 'day')?.value;
-  return year && month && day ? `${year}.${month}.${day}` : '';
-}
-
 interface HeaderProps {
   searchQuery: string;
   onSearchChange: (value: string) => void;
@@ -38,8 +20,6 @@ interface HeaderProps {
   onViewModeChange: (mode: ViewMode) => void;
   isDark: boolean;
   onToggleTheme: () => void;
-  dataUpdatedAt: string | null;
-  isFallbackData: boolean;
 }
 
 export function Header({
@@ -52,11 +32,7 @@ export function Header({
   onViewModeChange,
   isDark,
   onToggleTheme,
-  dataUpdatedAt,
-  isFallbackData,
 }: HeaderProps) {
-  const formattedDate = formatUpdatedDateKst(dataUpdatedAt);
-
   return (
     <header className="glass-header glass-panel">
       <div className="header-top-row">
@@ -70,13 +46,6 @@ export function Header({
           </div>
           <div className="brand-text">
             <h1 className="brand-title">진짜 피부과 찾기</h1>
-            <div className="brand-updated">
-              {formattedDate
-                ? `마지막 데이터 갱신 · ${formattedDate}`
-                : isFallbackData
-                  ? '내장 데이터 기준'
-                  : '마지막 데이터 갱신 확인 중...'}
-            </div>
           </div>
         </div>
 

@@ -69,14 +69,6 @@
   display: block;
 }
 
-.brand-updated {
-  margin-top: 3px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-subtle);
-  line-height: 1.3;
-}
-
 .brand-title {
   margin: 0;
   font-size: 22px;
@@ -904,6 +896,15 @@
   font-size: 13px;
   color: var(--color-text-hint);
   line-height: 1.65;
+}
+
+.footer-data-meta {
+  margin: 10px 0 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--glass-border-subtle);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-subtle);
 }
 
 /* 플로팅 토스트 */

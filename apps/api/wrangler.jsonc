@@ -5,24 +5,20 @@
   "compatibility_date": "2026-11-22",
   "compatibility_flags": ["nodejs_compat"],
   "upload_source_maps": true,
+  "workers_dev": false,
+  "preview_urls": false,
   "vars": {
     "HIRA_ENDPOINT": "https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList",
-    "ALLOWED_ORIGINS": "*"
+    "ALLOWED_ORIGINS": "https://real-derm-finder-web.qqeew1234.workers.dev"
   },
   "kv_namespaces": [
     {
       "binding": "SKIN_KV",
-      "id": "63f18284abd149088d49edd25c0ada7b"
-    }
-  ],
-  "services": [
-    {
-      "binding": "LEGACY_HIRA",
-      "service": "find-real-skin"
+      "id": "46e1a713312a46a4b6d4f7595c111e3e"
     }
   ],
   "triggers": {
-    "crons": ["0 19 * * *"]
+    "crons": ["0 */2 * * *"]
   },
   "observability": {
     "enabled": true,

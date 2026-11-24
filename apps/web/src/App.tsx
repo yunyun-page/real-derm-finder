@@ -58,6 +58,31 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 }
 
+function formatUpdatedDateTimeKst(isoString: string | null): string {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '';
+
+  const parts = new Intl.DateTimeFormat('ko-KR', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+
+  const year = parts.find((p) => p.type === 'year')?.value;
+  const month = parts.find((p) => p.type === 'month')?.value;
+  const day = parts.find((p) => p.type === 'day')?.value;
+  const hour = parts.find((p) => p.type === 'hour')?.value;
+  const minute = parts.find((p) => p.type === 'minute')?.value;
+  return year && month && day && hour && minute
+    ? `${year}.${month}.${day} ${hour}:${minute}`
+    : '';
+}
+
 function getInitialDeepLinkHospital(): Hospital | null {
   if (typeof window === 'undefined') return null;
   const id = new URLSearchParams(window.location.search).get('hospital');
@@ -466,8 +491,6 @@ export function App() {
             onViewModeChange={setViewMode}
             isDark={isDark}
             onToggleTheme={toggleTheme}
-            dataUpdatedAt={dataUpdatedAt}
-            isFallbackData={isFallbackData}
           />
 
           <main className="workspace-grid">
@@ -607,6 +630,18 @@ export function App() {
             </p>
             <p style={{ margin: '4px 0 0 0' }}>
               의료법 제56조를 준수하며, 환자 유인·알선이나 특정 병원 광고 수수료를 수취하지 않습니다.
+            </p>
+            <p className="footer-data-meta">
+              {(() => {
+                const formattedDateTime = formatUpdatedDateTimeKst(dataUpdatedAt);
+                if (formattedDateTime) {
+                  return `데이터 기준: 심평원 실시간 캐시 · 마지막 갱신 ${formattedDateTime} (KST)`;
+                }
+                if (isFallbackData) {
+                  return '데이터 기준: 내장 데이터 기준';
+                }
+                return '데이터 기준: 갱신 정보 확인 중...';
+              })()}
             </p>
           </div>
         </footer>

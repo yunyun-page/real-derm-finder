@@ -2,9 +2,10 @@ import { calculateDistance, type HospitalsApiResponse } from '@real-derm-finder/
 import { handlePreflight, jsonWithCors } from './cors';
 import {
   fetchAllHiraDermatologists,
-  fetchFromLegacyWorker,
   fetchNearbyFromHira,
   readCachedDermatologists,
+  readSyncState,
+  runScheduledSync,
   syncHiraToKv,
 } from './hiraClient';
 
@@ -35,7 +36,10 @@ function parseOptionalNumber(value: string | null): number | null {
 }
 
 async function handleHealth(request: Request, env: Env): Promise<Response> {
-  const cached = await readCachedDermatologists(env.SKIN_KV);
+  const [cached, syncState] = await Promise.all([
+    readCachedDermatologists(env.SKIN_KV),
+    readSyncState(env.SKIN_KV),
+  ]);
   return jsonWithCors(
     {
       status: 'ok',
@@ -43,6 +47,13 @@ async function handleHealth(request: Request, env: Env): Promise<Response> {
       hasApiKey: Boolean(env.HIRA_API_KEY?.trim()),
       cachedCount: cached?.hospitals.length ?? 0,
       updatedAt: cached?.updatedAt ?? null,
+      syncState: syncState
+        ? {
+            retryCount: syncState.retryCount,
+            retryAfter: syncState.retryAfter,
+            lastError: syncState.lastError,
+          }
+        : null,
     },
     { status: 200 },
     request,
@@ -62,11 +73,8 @@ async function handleGetHospitals(
   const rawRadius = parseOptionalNumber(url.searchParams.get('radius'));
   const radius = rawRadius !== null && rawRadius > 0 ? Math.min(rawRadius, 50000) : 5000;
 
-  // 1. Workers KV 캐시 우선 조회 (신규 키 -> 기존 DERM_DATA 키 -> find-real-skin 워커 폴백)
-  let cached = await readCachedDermatologists(env.SKIN_KV);
-  if (!cached && !env.HIRA_API_KEY?.trim() && env.LEGACY_HIRA) {
-    cached = await fetchFromLegacyWorker(env.LEGACY_HIRA, false);
-  }
+  // 1. Workers KV 캐시 우선 조회
+  const cached = await readCachedDermatologists(env.SKIN_KV);
   if (cached) {
     let resultList = cached.hospitals;
 
@@ -90,7 +98,12 @@ async function handleGetHospitals(
       count: resultList.length,
       hospitals: resultList,
     };
-    return jsonWithCors(body, { status: 200 }, request, env.ALLOWED_ORIGINS);
+    return jsonWithCors(
+      body,
+      { status: 200, headers: { 'Cache-Control': 'public, max-age=300' } },
+      request,
+      env.ALLOWED_ORIGINS
+    );
   }
 
   // 2. KV 미스 시 심평원 실시간 조회 + 백그라운드 KV 동기화
@@ -210,16 +223,6 @@ export default {
   },
 
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(
-      syncHiraToKv(env).catch((err) => {
-        console.error(
-          JSON.stringify({
-            message: 'scheduled_sync_failed',
-            cron: controller.cron,
-            error: err instanceof Error ? err.message : String(err),
-          })
-        );
-      })
-    );
+    ctx.waitUntil(runScheduledSync(env, controller.cron));
   },
 } satisfies ExportedHandler<Env>;
