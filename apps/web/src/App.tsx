@@ -22,6 +22,8 @@ const DEFAULT_COORDS = {
   lng: 126.9780,
 };
 
+const FALLBACK_SNAPSHOT_DATE = '2026.11.03';
+
 function sortHospitals(list: Hospital[], sortOption: SortOption): Hospital[] {
   const sorted = [...list];
   if (sortOption === 'specialist') {
@@ -638,7 +640,7 @@ export function App() {
                   return `데이터 기준: 심평원 실시간 캐시 · 마지막 갱신 ${formattedDateTime} (KST)`;
                 }
                 if (isFallbackData) {
-                  return '데이터 기준: 내장 데이터 기준';
+                  return `데이터 기준: 내장 데이터 (${FALLBACK_SNAPSHOT_DATE} 기준)`;
                 }
                 return '데이터 기준: 갱신 정보 확인 중...';
               })()}

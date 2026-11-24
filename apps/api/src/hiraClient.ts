@@ -14,8 +14,8 @@ const MAX_RETRIES_PER_CYCLE = 6;
 const RETRY_COOLDOWN_MS = 12 * 60 * 60 * 1000;
 const PAGE_SIZE = 500;
 const MAX_PAGES = 10;
-const INTERACTIVE_FETCH_TIMEOUT_MS = 5000;
-const SYNC_FETCH_TIMEOUT_MS = 20000;
+const INTERACTIVE_FETCH_TIMEOUT_MS = 10000;
+const SYNC_FETCH_TIMEOUT_MS = 25000;
 
 export interface CachedDermatologistsPayload {
   updatedAt: string;
@@ -103,6 +103,8 @@ export async function fetchNearbyFromHira(
   radius: number
 ): Promise<Hospital[]> {
   const params = new URLSearchParams({
+    clCd: '31',
+    dgsbjtCd: '14',
     yadmNm: '피부과의원',
     xPos: String(lng),
     yPos: String(lat),
@@ -116,6 +118,31 @@ export async function fetchNearbyFromHira(
   return normalizeHiraItems(data.response?.body?.items?.item, lat, lng);
 }
 
+async function fetchHiraPage(
+  endpoint: string,
+  encodedKey: string,
+  pageNo: number
+): Promise<{ items: HiraApiItem[]; totalCount: number }> {
+  const params = new URLSearchParams({
+    clCd: '31',
+    dgsbjtCd: '14',
+    yadmNm: '피부과의원',
+    pageNo: String(pageNo),
+    numOfRows: String(PAGE_SIZE),
+    _type: 'json',
+  });
+
+  const url = `${endpoint}?ServiceKey=${encodedKey}&${params.toString()}`;
+  const data = await fetchHiraJson(url, SYNC_FETCH_TIMEOUT_MS);
+  const body = data.response?.body;
+  const rawItem = body?.items?.item;
+  const items: HiraApiItem[] = rawItem ? (Array.isArray(rawItem) ? rawItem : [rawItem]) : [];
+  return {
+    items,
+    totalCount: Number(body?.totalCount) || 0,
+  };
+}
+
 export async function fetchAllHiraDermatologists(
   endpoint: string,
   apiKey: string
@@ -123,30 +150,26 @@ export async function fetchAllHiraDermatologists(
   const deduped = new Map<string, Hospital>();
   const encodedKey = encodeServiceKey(apiKey);
 
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const params = new URLSearchParams({
-      yadmNm: '피부과의원',
-      pageNo: String(page),
-      numOfRows: String(PAGE_SIZE),
-      _type: 'json',
-    });
+  const firstPage = await fetchHiraPage(endpoint, encodedKey, 1);
+  if (firstPage.items.length === 0) {
+    return [];
+  }
 
-    const url = `${endpoint}?ServiceKey=${encodedKey}&${params.toString()}`;
-    const data = await fetchHiraJson(url, SYNC_FETCH_TIMEOUT_MS);
-    const body = data.response?.body;
-    const rawItem = body?.items?.item;
+  for (const hosp of normalizeHiraItems(firstPage.items)) {
+    deduped.set(hosp.id, hosp);
+  }
 
-    if (!rawItem) break;
+  if (firstPage.items.length >= PAGE_SIZE && firstPage.totalCount > PAGE_SIZE) {
+    const totalPages = Math.min(MAX_PAGES, Math.ceil(firstPage.totalCount / PAGE_SIZE));
+    const remainingPages = Array.from({ length: totalPages - 1 }, (_, idx) => idx + 2);
+    const results = await Promise.all(
+      remainingPages.map((pageNo) => fetchHiraPage(endpoint, encodedKey, pageNo))
+    );
 
-    const rawList: HiraApiItem[] = Array.isArray(rawItem) ? rawItem : [rawItem];
-    const normalized = normalizeHiraItems(rawList);
-    for (const hosp of normalized) {
-      deduped.set(hosp.id, hosp);
-    }
-
-    const totalCount = Number(body?.totalCount) || 0;
-    if (rawList.length < PAGE_SIZE || (totalCount > 0 && page * PAGE_SIZE >= totalCount)) {
-      break;
+    for (const pageRes of results) {
+      for (const hosp of normalizeHiraItems(pageRes.items)) {
+        deduped.set(hosp.id, hosp);
+      }
     }
   }
 
