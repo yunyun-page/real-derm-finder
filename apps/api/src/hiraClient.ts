@@ -14,7 +14,8 @@ const MAX_RETRIES_PER_CYCLE = 6;
 const RETRY_COOLDOWN_MS = 12 * 60 * 60 * 1000;
 const PAGE_SIZE = 500;
 const MAX_PAGES = 10;
-const FETCH_TIMEOUT_MS = 12000;
+const INTERACTIVE_FETCH_TIMEOUT_MS = 5000;
+const SYNC_FETCH_TIMEOUT_MS = 20000;
 
 export interface CachedDermatologistsPayload {
   updatedAt: string;
@@ -45,14 +46,17 @@ export function encodeServiceKey(rawKey: string): string {
   return trimmed.includes('%') ? trimmed : encodeURIComponent(trimmed);
 }
 
-async function fetchHiraJson(url: string): Promise<HiraApiResponse> {
+async function fetchHiraJson(url: string, timeoutMs: number): Promise<HiraApiResponse> {
   const controller = new AbortController();
-  const timerId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  const timerId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(url, {
       signal: controller.signal,
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'Mozilla/5.0',
+      },
     });
     if (!response.ok) {
       throw new Error(`HIRA HTTP ${response.status}`);
@@ -108,7 +112,7 @@ export async function fetchNearbyFromHira(
   });
 
   const url = `${endpoint}?ServiceKey=${encodeServiceKey(apiKey)}&${params.toString()}`;
-  const data = await fetchHiraJson(url);
+  const data = await fetchHiraJson(url, INTERACTIVE_FETCH_TIMEOUT_MS);
   return normalizeHiraItems(data.response?.body?.items?.item, lat, lng);
 }
 
@@ -128,7 +132,7 @@ export async function fetchAllHiraDermatologists(
     });
 
     const url = `${endpoint}?ServiceKey=${encodedKey}&${params.toString()}`;
-    const data = await fetchHiraJson(url);
+    const data = await fetchHiraJson(url, SYNC_FETCH_TIMEOUT_MS);
     const body = data.response?.body;
     const rawItem = body?.items?.item;
 

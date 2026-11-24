@@ -119,29 +119,39 @@ async function handleGetHospitals(
     return jsonWithCors(body, { status: 503 }, request, env.ALLOWED_ORIGINS);
   }
 
-  const hospitals =
-    !wantAll && lat !== null && lng !== null
-      ? await fetchNearbyFromHira(env.HIRA_ENDPOINT, apiKey, lat, lng, radius)
-      : await fetchAllHiraDermatologists(env.HIRA_ENDPOINT, apiKey);
+  try {
+    const hospitals =
+      !wantAll && lat !== null && lng !== null
+        ? await fetchNearbyFromHira(env.HIRA_ENDPOINT, apiKey, lat, lng, radius)
+        : await fetchAllHiraDermatologists(env.HIRA_ENDPOINT, apiKey);
 
-  ctx.waitUntil(
-    syncHiraToKv(env).catch((err) => {
-      console.error(
-        JSON.stringify({
-          message: 'background_kv_sync_failed',
-          error: err instanceof Error ? err.message : String(err),
-        })
-      );
-    })
-  );
+    ctx.waitUntil(runScheduledSync(env, 'kv_miss'));
 
-  const body: HospitalsApiResponse = {
-    source: 'hira',
-    updatedAt: new Date().toISOString(),
-    count: hospitals.length,
-    hospitals,
-  };
-  return jsonWithCors(body, { status: 200 }, request, env.ALLOWED_ORIGINS);
+    const body: HospitalsApiResponse = {
+      source: 'hira',
+      updatedAt: new Date().toISOString(),
+      count: hospitals.length,
+      hospitals,
+    };
+    return jsonWithCors(body, { status: 200 }, request, env.ALLOWED_ORIGINS);
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        message: 'live_hira_fallback_failed',
+        error: err instanceof Error ? err.message : String(err),
+      })
+    );
+    ctx.waitUntil(runScheduledSync(env, 'kv_miss'));
+
+    const body: HospitalsApiResponse = {
+      source: 'unconfigured',
+      updatedAt: null,
+      count: 0,
+      hospitals: [],
+      error: 'HIRA upstream temporarily unavailable; automatic retry scheduled.',
+    };
+    return jsonWithCors(body, { status: 503 }, request, env.ALLOWED_ORIGINS);
+  }
 }
 
 async function handleSync(request: Request, env: Env): Promise<Response> {
