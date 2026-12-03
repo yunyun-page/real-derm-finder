@@ -48,18 +48,18 @@
 }
 
 .brand-mark {
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
   overflow: hidden;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  background: var(--brand-gradient);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: #080808;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 6px 18px var(--brand-glow);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
 }
 
 .brand-mark-img {
