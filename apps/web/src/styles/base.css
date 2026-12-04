@@ -56,8 +56,8 @@ input {
 .ambient-orb {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(72px);
-  opacity: 0.95;
+  filter: blur(88px);
+  opacity: 0.78;
   will-change: transform;
 }
 
@@ -123,7 +123,7 @@ input {
   background: var(--glass-bg-hover);
   box-shadow: var(--glass-shadow-hover), var(--glass-highlight);
   border-color: var(--glass-border-strong);
-  transform: translateY(-2px);
+  transform: translateY(-1px);
 }
 
 .glass-card.is-selected {

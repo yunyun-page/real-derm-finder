@@ -15,16 +15,16 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 /* 헤더 글라스 바 */
 .glass-header {
   border-radius: var(--radius-panel);
-  padding: 18px 20px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
 }
 
 .header-top-row {
@@ -53,13 +53,13 @@
   border-radius: 16px;
   overflow: hidden;
   padding: 0;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  background: #080808;
+  border: 1px solid rgba(58, 48, 70, 0.2);
+  background: #1b1821;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+  box-shadow: var(--glass-shadow);
 }
 
 .brand-mark-img {
@@ -71,10 +71,10 @@
 
 .brand-title {
   margin: 0;
-  font-size: 22px;
+  font-size: 23px;
   font-weight: 800;
   color: var(--color-text-strong);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
   line-height: 1.2;
 }
 
@@ -91,7 +91,7 @@
   width: 100%;
   padding: 4px;
   gap: 4px;
-  border-radius: 16px;
+  border-radius: 18px;
   background: var(--glass-bg-subtle);
   border: 1px solid var(--glass-border);
 }
@@ -141,7 +141,7 @@
   justify-content: space-between;
   gap: 10px;
   padding: 6px 10px 6px 14px;
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--glass-bg-subtle);
   border: 1px solid var(--glass-border-subtle);
   min-height: 46px;
@@ -214,7 +214,7 @@
   gap: 8px;
   min-height: 48px;
   padding: 0 8px 0 14px;
-  border-radius: 16px;
+  border-radius: 18px;
   background: var(--glass-input-bg);
   border: 1px solid var(--glass-input-border);
   box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -294,6 +294,11 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--glass-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--glass-bg-subtle);
+  box-shadow: var(--glass-highlight);
   position: relative;
   z-index: 30;
 }
@@ -301,19 +306,24 @@
 .filter-summary {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 
 .filter-title {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--color-text-strong);
 }
 
 .filter-count {
   color: var(--brand-primary);
-  margin-left: 4px;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-badge-bg);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .filter-subtitle {
@@ -348,7 +358,7 @@
 .filter-chip-btn.is-bookmark-active,
 .modal-icon-btn.is-bookmark-active {
   background: var(--color-danger-bg);
-  border-color: rgba(225, 29, 72, 0.35);
+  border-color: var(--color-danger-border);
   color: var(--color-danger);
 }
 
@@ -470,7 +480,7 @@
   padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
   cursor: pointer;
 }
 
@@ -658,8 +668,12 @@
   background: var(--color-bg-base);
 }
 
+.leaflet-tile-pane {
+  filter: grayscale(100%);
+}
+
 :root[data-theme="dark"] .leaflet-tile-pane {
-  filter: invert(100%) hue-rotate(180deg) brightness(94%) contrast(90%) saturate(85%);
+  filter: invert(100%) hue-rotate(180deg) grayscale(100%) brightness(94%) contrast(90%);
 }
 
 .leaflet-control-attribution {
@@ -686,13 +700,13 @@
   gap: 5px;
   padding: 5px 10px;
   border-radius: 9999px;
-  background: linear-gradient(135deg, #ff8d28 0%, #ea580c 100%);
+  background: var(--brand-gradient);
   color: #ffffff;
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
-  border: 2px solid #ffffff;
-  box-shadow: 0 6px 16px rgba(234, 88, 12, 0.36);
+  border: 2px solid var(--color-bg-base);
+  box-shadow: var(--glass-shadow);
   transform: translate(-50%, -100%);
   transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
@@ -707,7 +721,7 @@
   height: 0;
   border-left: 5px solid transparent;
   border-right: 5px solid transparent;
-  border-top: 6px solid #ea580c;
+  border-top: 6px solid var(--brand-primary-strong);
 }
 
 .derm-pin-label {
@@ -719,10 +733,10 @@
 }
 
 .derm-pin--selected {
-  background: #0f172a;
-  color: #ffffff;
-  border-color: #ff8d28;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.45);
+  background: var(--glass-bg-strong);
+  color: var(--color-text-strong);
+  border-color: var(--brand-primary);
+  box-shadow: var(--glass-shadow-hover);
   transform: translate(-50%, -108%) scale(1.06);
   z-index: 100;
 }
@@ -732,25 +746,7 @@
 }
 
 .derm-pin--selected::after {
-  border-top-color: #0f172a;
-}
-
-:root[data-theme="dark"] .derm-pin {
-  background: linear-gradient(135deg, #7469ff 0%, #6155f5 100%);
-  box-shadow: 0 6px 16px rgba(97, 85, 245, 0.42);
-}
-
-:root[data-theme="dark"] .derm-pin::after {
-  border-top-color: #6155f5;
-}
-
-:root[data-theme="dark"] .derm-pin--selected {
-  background: #0f172a;
-  border-color: #8b82ff;
-}
-
-:root[data-theme="dark"] .derm-pin--selected::after {
-  border-top-color: #0f172a;
+  border-top-color: var(--brand-primary);
 }
 
 .user-beacon {
@@ -831,7 +827,7 @@
 
 .modal-cert-banner {
   padding: 14px 16px;
-  border-radius: 16px;
+  border-radius: 18px;
   background: var(--glass-badge-bg);
   border: 1px solid var(--glass-badge-border);
   display: flex;
@@ -841,7 +837,7 @@
 
 .modal-info-card {
   padding: 16px 18px;
-  border-radius: 18px;
+  border-radius: 20px;
   background: var(--glass-bg-subtle);
   border: 1px solid var(--glass-border-subtle);
   display: flex;
@@ -891,7 +887,7 @@
 
 .footer-glass-box {
   padding: 18px 20px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   text-align: center;
   font-size: 13px;
   color: var(--color-text-hint);
@@ -918,7 +914,7 @@
   color: var(--toast-text);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--glass-border);
   padding: 12px 20px;
   border-radius: 9999px;
   font-size: 14px;
