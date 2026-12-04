@@ -4,11 +4,10 @@ import {
   ListIcon,
   MapIcon,
   MapPinIcon,
-  MoonIcon,
   RefreshIcon,
   SearchIcon,
-  SunIcon,
 } from './icons';
+import type { ThemePreference } from '../hooks/useTheme';
 
 interface HeaderProps {
   searchQuery: string;
@@ -18,9 +17,16 @@ interface HeaderProps {
   onRefreshLocation: () => void;
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
+  themePreference: ThemePreference;
+  onThemePreferenceChange: (preference: ThemePreference) => void;
   isDark: boolean;
-  onToggleTheme: () => void;
 }
+
+const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
+  { value: 'system', label: '시스템(자동)' },
+  { value: 'light', label: '화이트' },
+  { value: 'dark', label: '다크' },
+];
 
 export function Header({
   searchQuery,
@@ -30,8 +36,9 @@ export function Header({
   onRefreshLocation,
   viewMode,
   onViewModeChange,
+  themePreference,
+  onThemePreferenceChange,
   isDark,
-  onToggleTheme,
 }: HeaderProps) {
   return (
     <header className="glass-header glass-panel">
@@ -50,15 +57,21 @@ export function Header({
         </div>
 
         <div className="header-actions">
-          <button
-            type="button"
-            className="glass-btn theme-toggle-btn"
-            onClick={onToggleTheme}
-            aria-label={isDark ? '라이트 모드로 전환' : '다크 모드로 전환'}
-            title={isDark ? '라이트 모드로 전환' : '다크 모드로 전환'}
-          >
-            {isDark ? <SunIcon size={19} /> : <MoonIcon size={19} />}
-          </button>
+          <fieldset className="theme-control" aria-label="화면 테마">
+            {THEME_OPTIONS.map(({ value, label }) => (
+              <label className="theme-option" key={value}>
+                <input
+                  className="theme-option-input"
+                  type="radio"
+                  name="theme"
+                  value={value}
+                  checked={themePreference === value}
+                  onChange={() => onThemePreferenceChange(value)}
+                />
+                <span className="theme-option-label">{label}</span>
+              </label>
+            ))}
+          </fieldset>
         </div>
       </div>
 

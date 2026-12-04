@@ -95,7 +95,7 @@ function getInitialDeepLinkHospital(): Hospital | null {
 }
 
 export function App() {
-  const { isDark, toggleTheme } = useTheme();
+  const { isDark, themePreference, setThemePreference } = useTheme();
   const { bookmarkedIds, isBookmarked, toggleBookmark, bookmarkCount } = useBookmarks();
   const { toastMessage, toastKey, showToast } = useToast();
 
@@ -119,6 +119,9 @@ export function App() {
   const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_RADIUS_KM);
 
   const requestIdRef = useRef<number>(0);
+  const locationRequestIdRef = useRef<number>(0);
+  const locationRequestPendingRef = useRef<boolean>(false);
+  const hasLocationFixRef = useRef<boolean>(false);
   const modalHistoryPushedRef = useRef<boolean>(false);
 
   const applyFetchMeta = useCallback((result: FetchDermatologistsResult) => {
@@ -181,6 +184,7 @@ export function App() {
       });
 
     if (!navigator.geolocation) {
+      locationRequestPendingRef.current = false;
       reverseGeocode(DEFAULT_COORDS.lat, DEFAULT_COORDS.lng).then((fallbackName) => {
         if (!isMounted) return;
         setIsLocating(false);
@@ -191,33 +195,51 @@ export function App() {
       };
     }
 
+    const locationRequestId = ++locationRequestIdRef.current;
+    locationRequestPendingRef.current = true;
     navigator.geolocation.getCurrentPosition(
       async (position) => {
-        if (!isMounted) return;
+        if (!isMounted || locationRequestId !== locationRequestIdRef.current) return;
         const { latitude, longitude } = position.coords;
+        hasLocationFixRef.current = true;
         const gpsReqId = ++requestIdRef.current;
         setUserCoords({ lat: latitude, lng: longitude });
 
-        const [resolvedName, result] = await Promise.all([
-          reverseGeocode(latitude, longitude),
-          fetchNearbyDermatologists(latitude, longitude, DEFAULT_RADIUS_KM * 1000),
-        ]);
-        if (!isMounted) return;
-        setLocationName(resolvedName);
-        setIsLocating(false);
+        const namePromise = reverseGeocode(latitude, longitude);
+        try {
+          const [resolvedName, result] = await Promise.all([
+            namePromise,
+            fetchNearbyDermatologists(latitude, longitude, DEFAULT_RADIUS_KM * 1000),
+          ]);
+          if (!isMounted || locationRequestId !== locationRequestIdRef.current) return;
+          setLocationName(resolvedName);
 
-        if (gpsReqId === requestIdRef.current) {
-          setHospitals(result.hospitals);
-          applyFetchMeta(result);
-          setIsLoadingHospitals(false);
+          if (gpsReqId === requestIdRef.current) {
+            setHospitals(result.hospitals);
+            applyFetchMeta(result);
+            setIsLoadingHospitals(false);
+          }
+        } catch (error) {
+          console.error('[HIRA] Failed to fetch GPS-centered hospitals:', error);
+          if (!isMounted || locationRequestId !== locationRequestIdRef.current) return;
+          setLocationName(await namePromise);
+          if (gpsReqId === requestIdRef.current) {
+            setIsLoadingHospitals(false);
+          }
+        } finally {
+          if (isMounted && locationRequestId === locationRequestIdRef.current) {
+            setIsLocating(false);
+            locationRequestPendingRef.current = false;
+          }
         }
       },
       async (error) => {
-        if (!isMounted) return;
+        if (!isMounted || locationRequestId !== locationRequestIdRef.current) return;
         const fallbackName = await reverseGeocode(DEFAULT_COORDS.lat, DEFAULT_COORDS.lng);
-        if (!isMounted) return;
+        if (!isMounted || locationRequestId !== locationRequestIdRef.current) return;
         setIsLocating(false);
         setLocationName(fallbackName);
+        locationRequestPendingRef.current = false;
 
         if (error.code === error.PERMISSION_DENIED) {
           showToast('위치 권한을 허용하시면 내 주변 병원이 자동 정렬됩니다.');
@@ -232,6 +254,8 @@ export function App() {
 
     return () => {
       isMounted = false;
+      locationRequestIdRef.current += 1;
+      locationRequestPendingRef.current = false;
     };
   }, [applyFetchMeta, showToast]);
 
@@ -244,23 +268,34 @@ export function App() {
       return;
     }
 
+    if (locationRequestPendingRef.current) return;
+
+    const locationRequestId = ++locationRequestIdRef.current;
+    locationRequestPendingRef.current = true;
     setIsLocating(true);
     showToast('내 주변 GPS 위치를 찾는 중입니다...');
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
+        if (locationRequestId !== locationRequestIdRef.current) return;
         const { latitude, longitude } = position.coords;
+        hasLocationFixRef.current = true;
         setUserCoords({ lat: latitude, lng: longitude });
 
         const resolvedName = await reverseGeocode(latitude, longitude);
+        if (locationRequestId !== locationRequestIdRef.current) return;
         setLocationName(resolvedName);
         setIsLocating(false);
+        locationRequestPendingRef.current = false;
         showToast(`현재 위치 설정 완료 (${resolvedName})`);
         loadHospitals(latitude, longitude, radiusKm);
       },
       async (error) => {
-        setIsLocating(false);
+        if (locationRequestId !== locationRequestIdRef.current) return;
         const fallbackName = await reverseGeocode(userCoords.lat, userCoords.lng);
+        if (locationRequestId !== locationRequestIdRef.current) return;
+        setIsLocating(false);
+        locationRequestPendingRef.current = false;
         setLocationName(fallbackName);
 
         let errorMsg = '위치 정보를 가져오지 못했습니다.';
@@ -279,6 +314,43 @@ export function App() {
       }
     );
   }, [loadHospitals, radiusKm, showToast, userCoords.lat, userCoords.lng]);
+
+  useEffect(() => {
+    if (!navigator.geolocation || !navigator.permissions?.query) return;
+
+    let isMounted = true;
+    let permissionStatus: PermissionStatus | undefined;
+    let previousState: PermissionState | null = null;
+    const handlePermissionChange = () => {
+      const nextState = permissionStatus?.state;
+      if (!nextState) return;
+
+      const becameGranted = nextState === 'granted' && previousState !== 'granted';
+      const shouldRefresh = previousState === 'denied' || !hasLocationFixRef.current;
+      if (becameGranted && shouldRefresh && !locationRequestPendingRef.current) {
+        handleRefreshLocation();
+      }
+
+      previousState = nextState;
+    };
+
+    void navigator.permissions
+      .query({ name: 'geolocation' })
+      .then((status) => {
+        if (!isMounted) return;
+        permissionStatus = status;
+        previousState = status.state;
+        status.addEventListener('change', handlePermissionChange);
+      })
+      .catch((error: unknown) => {
+        console.warn('[Geolocation] Permission change monitoring unavailable:', error);
+      });
+
+    return () => {
+      isMounted = false;
+      permissionStatus?.removeEventListener('change', handlePermissionChange);
+    };
+  }, [handleRefreshLocation]);
 
   // 반경 변경
   const handleSelectRadius = useCallback(
@@ -493,8 +565,9 @@ export function App() {
             onRefreshLocation={handleRefreshLocation}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
+            themePreference={themePreference}
+            onThemePreferenceChange={setThemePreference}
             isDark={isDark}
-            onToggleTheme={toggleTheme}
           />
 
           <main className="workspace-grid">

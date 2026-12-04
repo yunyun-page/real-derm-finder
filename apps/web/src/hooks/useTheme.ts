@@ -1,26 +1,44 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 
 export type Theme = 'light' | 'dark';
+export type ThemePreference = Theme | 'system';
 
 const STORAGE_KEY = 'rdf_theme';
 
-function getInitialTheme(): Theme {
-  if (typeof window === 'undefined') return 'light';
+function getInitialThemePreference(): ThemePreference {
+  if (typeof window === 'undefined') return 'system';
 
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved === 'light' || saved === 'dark') {
+    if (saved === 'system' || saved === 'light' || saved === 'dark') {
       return saved;
     }
   } catch {
-    // localStorage 접근 불가 시 시스템 설정 사용
+    // Use the system setting when local storage is unavailable.
   }
 
+  return 'system';
+}
+
+function getSystemTheme(): Theme {
+  if (typeof window === 'undefined') return 'light';
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 export function useTheme() {
-  const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  const [themePreference, setThemePreferenceState] = useState<ThemePreference>(getInitialThemePreference);
+  const subscribeToSystemTheme = useCallback(
+    (onChange: () => void) => {
+      if (themePreference !== 'system') return () => {};
+
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      mediaQuery.addEventListener('change', onChange);
+      return () => mediaQuery.removeEventListener('change', onChange);
+    },
+    [themePreference]
+  );
+  const systemTheme = useSyncExternalStore(subscribeToSystemTheme, getSystemTheme, () => 'light');
+  const theme = themePreference === 'system' ? systemTheme : themePreference;
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -30,21 +48,20 @@ export function useTheme() {
     if (faviconEl) {
       faviconEl.href = theme === 'dark' ? '/app-icon-dark.png' : '/app-icon-light.png';
     }
+  }, [theme]);
 
+  const setThemePreference = useCallback((nextPreference: ThemePreference) => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, theme);
+      window.localStorage.setItem(STORAGE_KEY, nextPreference);
     } catch {
       // ignore storage quota errors
     }
-  }, [theme]);
-
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    setThemePreferenceState(nextPreference);
   }, []);
 
   return {
-    theme,
+    themePreference,
     isDark: theme === 'dark',
-    toggleTheme,
+    setThemePreference,
   };
 }
