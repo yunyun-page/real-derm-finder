@@ -4,8 +4,11 @@ import {
   ListIcon,
   MapIcon,
   MapPinIcon,
+  MonitorIcon,
+  MoonIcon,
   RefreshIcon,
   SearchIcon,
+  SunIcon,
 } from './icons';
 import type { ThemePreference } from '../hooks/useTheme';
 
@@ -22,11 +25,17 @@ interface HeaderProps {
   isDark: boolean;
 }
 
-const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
-  { value: 'system', label: '시스템(자동)' },
-  { value: 'light', label: '화이트' },
-  { value: 'dark', label: '다크' },
-];
+const THEME_LABELS: Record<ThemePreference, string> = {
+  system: '시스템(자동)',
+  light: '화이트',
+  dark: '다크',
+};
+
+const NEXT_THEME_PREFERENCE: Record<ThemePreference, ThemePreference> = {
+  system: 'light',
+  light: 'dark',
+  dark: 'system',
+};
 
 export function Header({
   searchQuery,
@@ -40,6 +49,11 @@ export function Header({
   onThemePreferenceChange,
   isDark,
 }: HeaderProps) {
+  const ThemeIcon =
+    themePreference === 'system' ? MonitorIcon : themePreference === 'light' ? SunIcon : MoonIcon;
+  const nextThemePreference = NEXT_THEME_PREFERENCE[themePreference];
+  const themeControlLabel = `현재 테마: ${THEME_LABELS[themePreference]}. 다음 테마: ${THEME_LABELS[nextThemePreference]}`;
+
   return (
     <header className="glass-header glass-panel">
       <div className="header-top-row">
@@ -57,21 +71,15 @@ export function Header({
         </div>
 
         <div className="header-actions">
-          <fieldset className="theme-control" aria-label="화면 테마">
-            {THEME_OPTIONS.map(({ value, label }) => (
-              <label className="theme-option" key={value}>
-                <input
-                  className="theme-option-input"
-                  type="radio"
-                  name="theme"
-                  value={value}
-                  checked={themePreference === value}
-                  onChange={() => onThemePreferenceChange(value)}
-                />
-                <span className="theme-option-label">{label}</span>
-              </label>
-            ))}
-          </fieldset>
+          <button
+            type="button"
+            className="theme-toggle-btn"
+            aria-label={themeControlLabel}
+            title={themeControlLabel}
+            onClick={() => onThemePreferenceChange(nextThemePreference)}
+          >
+            <ThemeIcon size={20} />
+          </button>
         </div>
       </div>
 

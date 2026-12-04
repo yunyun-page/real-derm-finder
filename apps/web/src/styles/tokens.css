@@ -31,6 +31,8 @@
   --glass-border: rgba(50, 42, 61, 0.12);
   --glass-border-subtle: rgba(50, 42, 61, 0.08);
   --glass-border-strong: rgba(101, 82, 127, 0.34);
+  --scroll-progress-track: #877e92;
+  --scroll-progress-fill: #b54d00;
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.82);
 
   --glass-blur: blur(18px) saturate(135%);
@@ -102,6 +104,8 @@
   --glass-border: rgba(235, 229, 244, 0.14);
   --glass-border-subtle: rgba(235, 229, 244, 0.09);
   --glass-border-strong: rgba(190, 170, 221, 0.44);
+  --scroll-progress-track: #756b80;
+  --scroll-progress-fill: #ffad68;
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.09);
 
   --glass-blur: blur(18px) saturate(125%);
