@@ -7,6 +7,26 @@
   flex-direction: column;
 }
 
+.page-scroll-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 999;
+  height: 2px;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  background: var(--glass-border-subtle);
+}
+
+.page-scroll-progress::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: var(--brand-primary);
+  transform: scaleX(var(--scroll-progress, 0));
+  transform-origin: left center;
+}
+
 .app-container {
   width: 100%;
   max-width: 1320px;

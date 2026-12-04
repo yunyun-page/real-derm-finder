@@ -98,6 +98,7 @@ export function App() {
   const { isDark, themePreference, setThemePreference } = useTheme();
   const { bookmarkedIds, isBookmarked, toggleBookmark, bookmarkCount } = useBookmarks();
   const { toastMessage, toastKey, showToast } = useToast();
+  const scrollProgressRef = useRef<HTMLDivElement>(null);
 
   const [initialDeepLink] = useState<Hospital | null>(getInitialDeepLinkHospital);
   const [searchQuery, setSearchQuery] = useState('');
@@ -117,6 +118,49 @@ export function App() {
   const [dataUpdatedAt, setDataUpdatedAt] = useState<string | null>(null);
   const [isFallbackData, setIsFallbackData] = useState<boolean>(false);
   const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_RADIUS_KM);
+
+  useEffect(() => {
+    const progress = scrollProgressRef.current;
+    if (!progress) return;
+
+    let frameId: number | null = null;
+    let lastProgress = -1;
+
+    const updateProgress = () => {
+      if (frameId !== null) return;
+
+      frameId = window.requestAnimationFrame(() => {
+        frameId = null;
+
+        const root = document.documentElement;
+        const maxScroll = root.scrollHeight - root.clientHeight;
+        if (maxScroll <= 0) {
+          progress.style.visibility = 'hidden';
+          progress.style.setProperty('--scroll-progress', '0');
+          lastProgress = 0;
+          return;
+        }
+
+        const scrollPosition = Math.max(window.scrollY, root.scrollTop, document.body.scrollTop);
+        const ratio = maxScroll - scrollPosition <= 1 ? 1 : Math.min(Math.max(scrollPosition / maxScroll, 0), 1);
+        progress.style.visibility = 'visible';
+        if (ratio !== lastProgress) {
+          progress.style.setProperty('--scroll-progress', String(ratio));
+          lastProgress = ratio;
+        }
+      });
+    };
+
+    updateProgress();
+    window.addEventListener('scroll', updateProgress, { passive: true });
+    window.addEventListener('resize', updateProgress);
+
+    return () => {
+      window.removeEventListener('scroll', updateProgress);
+      window.removeEventListener('resize', updateProgress);
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
+    };
+  }, []);
 
   const requestIdRef = useRef<number>(0);
   const locationRequestIdRef = useRef<number>(0);
@@ -556,6 +600,7 @@ export function App() {
       <AmbientBackground />
 
       <div className="app-shell">
+        <div className="page-scroll-progress" aria-hidden="true" ref={scrollProgressRef} />
         <div className="app-container">
           <Header
             searchQuery={searchQuery}

@@ -24,6 +24,8 @@ export function HospitalDetailModal({
     if (!hospital) return;
 
     const prevOverflow = document.body.style.overflow;
+    const prevScrollX = window.scrollX;
+    const prevScrollY = window.scrollY;
     document.body.style.overflow = 'hidden';
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -35,6 +37,12 @@ export function HospitalDetailModal({
 
     return () => {
       document.body.style.overflow = prevOverflow;
+      if (window.scrollX !== prevScrollX || window.scrollY !== prevScrollY) {
+        const prevScrollBehavior = document.documentElement.style.scrollBehavior;
+        document.documentElement.style.scrollBehavior = 'auto';
+        window.scrollTo(prevScrollX, prevScrollY);
+        document.documentElement.style.scrollBehavior = prevScrollBehavior;
+      }
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [hospital, onClose]);
