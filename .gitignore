@@ -8,6 +8,8 @@ dist
 dist-ssr
 build
 .output
+coverage
+*.tsbuildinfo
 
 # Cloudflare Wrangler
 .wrangler
@@ -19,6 +21,12 @@ build
 .env
 .env.*
 !.env.example
+
+# Certificates & Keys
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Logs
 logs

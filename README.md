@@ -13,7 +13,7 @@
 real-derm-finder/
 ├── apps/
 │   ├── web/              # React 19 + Vite 8 + @cloudflare/vite-plugin (Workers Static Assets + Service Binding)
-│   └── api/              # Cloudflare Worker (HIRA 프록시, Workers KV 캐싱, Cron Trigger 일일 동기화)
+│   └── api/              # Cloudflare Worker (HIRA 프록시, Workers KV 캐싱, /api/sync 동기화)
 ├── packages/
 │   └── shared/           # @real-derm-finder/shared (Hospital 타입, HIRA 정규화, 거리/지역 유틸)
 ├── package.json          # npm workspaces ("apps/*", "packages/*")
@@ -28,7 +28,7 @@ real-derm-finder/
    - `@cloudflare/vite-plugin` + Workers Static Assets (`not_found_handling: "single-page-application"`)
    - [worker/index.ts](apps/web/worker/index.ts)가 `/api/*` 요청을 **Service Binding (`env.API`)** 으로 `real-derm-finder-api` Worker에 내부 RPC/HTTP 전달하여 CORS 지연 없이 동일 오리진(`/api/hospitals`, `/api/health`)으로 서빙합니다.
 2. **백엔드 Worker (`real-derm-finder-api`)**
-   - **Workers KV (`SKIN_KV`)** 캐싱 및 **Cron Trigger (`0 19 * * *` / 매일 04:00 KST)** 전국 데이터 자동 갱신
+   - **Workers KV (`SKIN_KV`)** 캐싱 및 **GitHub Actions 스케줄(`.github/workflows/sync-hira.yml`, 매일 04:00 KST)** 전국 데이터 자동 갱신
    - `HIRA_API_KEY` 및 `SYNC_SECRET` 시크릿 격리 보관
    - Workers Logs + Traces 활성화 (`observability.enabled: true`)
    - 로컬 개발 또는 API 미설정(`503`) 상태에서도 `apps/web/src/data/fallbackHospitals.json`(1,000건)으로 자동 폴백 동작
@@ -67,14 +67,17 @@ npm run deploy:dry-run # 두 Worker 배포 패키징 드라이런
 
 ---
 
-## Cloudflare 배포
+## Cloudflare 배포 (GitHub Actions)
+
+`main` 브랜치 푸시 시 `.github/workflows/deploy.yml`이 린트·타입체크·빌드 후 `apps/api` → `apps/web` 순서로 자동 배포합니다.
+정기 동기화는 `.github/workflows/sync-hira.yml`이 매일 04:00 KST(`0 19 * * *`)에 `/api/sync`를 호출하여 수행합니다.
 
 1. **API Worker 시크릿 등록 (최초 1회)**
    ```bash
    npx wrangler secret put HIRA_API_KEY --config apps/api/wrangler.jsonc
    npx wrangler secret put SYNC_SECRET --config apps/api/wrangler.jsonc
    ```
-2. **백엔드 → 프론트엔드 순서로 배포**
+2. **수동 로컬 배포 (필요 시)**
    ```bash
    npm run deploy
    ```

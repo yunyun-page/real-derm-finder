@@ -1,0 +1,35 @@
+name: Sync HIRA Data
+
+on:
+  schedule:
+    # 매일 04:00 KST (19:00 UTC)
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: sync-hira
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Trigger HIRA KV Sync
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Call /api/sync endpoint
+        env:
+          SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
+          API_SYNC_URL: ${{ vars.API_SYNC_URL || 'https://derm.yunyun.page/api/sync' }}
+        run: |
+          if [ -z "$SYNC_SECRET" ]; then
+            echo "::error::SYNC_SECRET is not configured in GitHub Secrets. Register the secret matching real-derm-finder-api Worker's SYNC_SECRET."
+            exit 1
+          fi
+
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            -X POST \
+            -H "X-Sync-Secret: ${SYNC_SECRET}" \
+            "${API_SYNC_URL}"
+          echo ""
