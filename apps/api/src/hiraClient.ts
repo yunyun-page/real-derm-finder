@@ -118,6 +118,54 @@ export async function fetchNearbyFromHira(
   return normalizeHiraItems(data.response?.body?.items?.item, lat, lng);
 }
 
+function isTransientHiraError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  const name = err instanceof Error ? err.name : '';
+  return (
+    name === 'AbortError' ||
+    message.includes('HIRA API error 99') ||
+    message.includes('ResourceLimitException') ||
+    /^HIRA HTTP 5\d\d/.test(message) ||
+    message === 'Failed to fetch' ||
+    message.includes('fetch failed')
+  );
+}
+
+async function delay(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchHiraPageWithRetry(
+  endpoint: string,
+  encodedKey: string,
+  pageNo: number
+): Promise<{ items: HiraApiItem[]; totalCount: number }> {
+  const retryDelaysMs = [2000, 6000];
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retryDelaysMs.length; attempt++) {
+    try {
+      return await fetchHiraPage(endpoint, encodedKey, pageNo);
+    } catch (err) {
+      lastError = err;
+      const delayMs = retryDelaysMs[attempt];
+      if (delayMs === undefined || !isTransientHiraError(err)) {
+        throw err;
+      }
+      console.warn(
+        JSON.stringify({
+          message: 'hira_page_fetch_retry',
+          pageNo,
+          attempt: attempt + 1,
+          retryDelayMs: delayMs,
+          error: err instanceof Error ? err.message : String(err),
+        })
+      );
+      await delay(delayMs);
+    }
+  }
+  throw lastError;
+}
+
 async function fetchHiraPage(
   endpoint: string,
   encodedKey: string,
@@ -150,7 +198,7 @@ export async function fetchAllHiraDermatologists(
   const deduped = new Map<string, Hospital>();
   const encodedKey = encodeServiceKey(apiKey);
 
-  const firstPage = await fetchHiraPage(endpoint, encodedKey, 1);
+  const firstPage = await fetchHiraPageWithRetry(endpoint, encodedKey, 1);
   if (firstPage.items.length === 0) {
     return [];
   }
@@ -161,12 +209,9 @@ export async function fetchAllHiraDermatologists(
 
   if (firstPage.items.length >= PAGE_SIZE && firstPage.totalCount > PAGE_SIZE) {
     const totalPages = Math.min(MAX_PAGES, Math.ceil(firstPage.totalCount / PAGE_SIZE));
-    const remainingPages = Array.from({ length: totalPages - 1 }, (_, idx) => idx + 2);
-    const results = await Promise.all(
-      remainingPages.map((pageNo) => fetchHiraPage(endpoint, encodedKey, pageNo))
-    );
-
-    for (const pageRes of results) {
+    // 순차 조회: 병렬 페이지 요청이 심평원 커넥션풀 고갈(error 99)을 유발할 수 있어 직렬로 가져온다.
+    for (let pageNo = 2; pageNo <= totalPages; pageNo++) {
+      const pageRes = await fetchHiraPageWithRetry(endpoint, encodedKey, pageNo);
       for (const hosp of normalizeHiraItems(pageRes.items)) {
         deduped.set(hosp.id, hosp);
       }

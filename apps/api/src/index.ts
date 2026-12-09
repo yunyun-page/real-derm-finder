@@ -7,6 +7,7 @@ import {
   readSyncState,
   runScheduledSync,
   syncHiraToKv,
+  writeSyncState,
 } from './hiraClient';
 
 async function verifySecret(provided: string, expected: string): Promise<boolean> {
@@ -170,17 +171,45 @@ async function handleSync(request: Request, env: Env): Promise<Response> {
     return jsonWithCors({ error: 'Unauthorized' }, { status: 401 }, request, env.ALLOWED_ORIGINS);
   }
 
-  const payload = await syncHiraToKv(env);
-  return jsonWithCors(
-    {
-      status: 'synced',
-      count: payload.hospitals.length,
-      updatedAt: payload.updatedAt,
-    },
-    { status: 200 },
-    request,
-    env.ALLOWED_ORIGINS
-  );
+  try {
+    const payload = await syncHiraToKv(env);
+    return jsonWithCors(
+      {
+        status: 'synced',
+        count: payload.hospitals.length,
+        updatedAt: payload.updatedAt,
+      },
+      { status: 200 },
+      request,
+      env.ALLOWED_ORIGINS
+    );
+  } catch (err) {
+    const errorMessage = err instanceof Error ? err.message : String(err);
+    const now = Date.now();
+    const [cached, state] = await Promise.all([
+      readCachedDermatologists(env.SKIN_KV),
+      readSyncState(env.SKIN_KV),
+    ]);
+    await writeSyncState(env.SKIN_KV, {
+      lastSuccessAt: state?.lastSuccessAt ?? cached?.updatedAt ?? null,
+      lastAttemptAt: new Date(now).toISOString(),
+      retryAfter: new Date(now + 2 * 60 * 60 * 1000).toISOString(),
+      retryCount: (state?.retryCount ?? 0) + 1,
+      lastError: errorMessage,
+    });
+    console.error(
+      JSON.stringify({
+        message: 'sync_endpoint_failed',
+        error: errorMessage,
+      })
+    );
+    return jsonWithCors(
+      { error: 'HIRA sync failed', detail: errorMessage },
+      { status: 502 },
+      request,
+      env.ALLOWED_ORIGINS
+    );
+  }
 }
 
 export default {

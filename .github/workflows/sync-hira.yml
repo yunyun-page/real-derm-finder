@@ -28,7 +28,7 @@ jobs:
             exit 1
           fi
 
-          curl --fail-with-body --silent --show-error --max-time 60 \
+          curl --fail-with-body --silent --show-error --max-time 180 \
             -X POST \
             -H "X-Sync-Secret: ${SYNC_SECRET}" \
             "${API_SYNC_URL}"
