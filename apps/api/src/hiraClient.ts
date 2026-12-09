@@ -15,7 +15,7 @@ const RETRY_COOLDOWN_MS = 12 * 60 * 60 * 1000;
 const PAGE_SIZE = 500;
 const MAX_PAGES = 10;
 const INTERACTIVE_FETCH_TIMEOUT_MS = 10000;
-const SYNC_FETCH_TIMEOUT_MS = 25000;
+const SYNC_FETCH_TIMEOUT_MS = 60000;
 
 export interface CachedDermatologistsPayload {
   updatedAt: string;
