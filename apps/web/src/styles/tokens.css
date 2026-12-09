@@ -7,8 +7,8 @@
   --brand-primary: #65527f;
   --brand-primary-strong: #514067;
   --brand-secondary: #ff8d28;
-  --brand-gradient: linear-gradient(135deg, #76648f 0%, #5f4e78 100%);
-  --brand-glow: rgba(112, 91, 143, 0.18);
+  --brand-gradient: var(--brand-primary);
+  --brand-glow: rgba(112, 91, 143, 0.1);
 
   --color-text-strong: #211e27;
   --color-text-default: #302d37;
@@ -18,9 +18,9 @@
   --color-text-inverse: #ffffff;
 
   --color-bg-base: #f3f1f6;
-  --orb-1: rgba(139, 120, 171, 0.12);
-  --orb-2: rgba(177, 160, 197, 0.1);
-  --orb-3: rgba(255, 141, 40, 0.055);
+  --orb-1: transparent;
+  --orb-2: transparent;
+  --orb-3: transparent;
 
   --glass-bg: rgba(255, 255, 255, 0.68);
   --glass-bg-strong: rgba(255, 255, 255, 0.9);
@@ -33,14 +33,14 @@
   --glass-border-strong: rgba(101, 82, 127, 0.34);
   --scroll-progress-track: #877e92;
   --scroll-progress-fill: #b54d00;
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  --glass-highlight: 0 0 0 rgba(0, 0, 0, 0);
 
-  --glass-blur: blur(18px) saturate(135%);
-  --glass-blur-heavy: blur(24px) saturate(145%);
-  --glass-shadow: 0 8px 28px rgba(32, 27, 40, 0.065), 0 1px 3px rgba(32, 27, 40, 0.04);
-  --glass-shadow-hover: 0 12px 30px rgba(67, 52, 89, 0.1), 0 3px 8px rgba(32, 27, 40, 0.05);
-  --glass-shadow-dropdown: 0 16px 38px rgba(32, 27, 40, 0.16);
-  --glass-shadow-modal: 0 24px 64px rgba(24, 20, 30, 0.24);
+  --glass-blur: none;
+  --glass-blur-heavy: none;
+  --glass-shadow: 0 1px 2px rgba(32, 27, 40, 0.08);
+  --glass-shadow-hover: 0 2px 6px rgba(67, 52, 89, 0.1);
+  --glass-shadow-dropdown: 0 4px 16px rgba(32, 27, 40, 0.14);
+  --glass-shadow-modal: 0 8px 24px rgba(24, 20, 30, 0.2);
 
   --glass-input-bg: rgba(255, 255, 255, 0.72);
   --glass-input-border: rgba(50, 42, 61, 0.14);
@@ -63,25 +63,28 @@
   --color-danger: #c83d5b;
   --color-danger-bg: rgba(200, 61, 91, 0.11);
   --color-danger-border: rgba(200, 61, 91, 0.3);
-  --color-success: #087a5a;
-  --color-warning: #9a5a08;
 
   --dim: rgba(21, 18, 27, 0.48);
   --toast-bg: rgba(35, 31, 41, 0.92);
   --toast-text: #ffffff;
 
-  --radius-card: 22px;
-  --radius-panel: 26px;
-  --radius-control: 14px;
-  --radius-pill: 9999px;
+  --radius-card: 6px;
+  --radius-panel: 6px;
+  --radius-control: 4px;
+
+  --text-title: 18px;
+  --text-body: 15px;
+  --text-sm: 14px;
+  --text-caption: 13px;
+  --lh-body: 1.55;
 }
 
 :root[data-theme="dark"] {
   --brand-primary: #bba9dc;
   --brand-primary-strong: #d3c4ec;
   --brand-secondary: #ffad68;
-  --brand-gradient: linear-gradient(135deg, #77658f 0%, #5e4d76 100%);
-  --brand-glow: rgba(171, 148, 208, 0.2);
+  --brand-gradient: var(--brand-primary);
+  --brand-glow: rgba(171, 148, 208, 0.12);
 
   --color-text-strong: #f4f1f8;
   --color-text-default: #e3dfe9;
@@ -91,9 +94,9 @@
   --color-text-inverse: #211e27;
 
   --color-bg-base: #100f12;
-  --orb-1: rgba(126, 104, 158, 0.16);
-  --orb-2: rgba(92, 77, 116, 0.12);
-  --orb-3: rgba(198, 155, 119, 0.045);
+  --orb-1: transparent;
+  --orb-2: transparent;
+  --orb-3: transparent;
 
   --glass-bg: rgba(34, 31, 38, 0.78);
   --glass-bg-strong: rgba(42, 38, 47, 0.94);
@@ -106,14 +109,14 @@
   --glass-border-strong: rgba(190, 170, 221, 0.44);
   --scroll-progress-track: #756b80;
   --scroll-progress-fill: #ffad68;
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --glass-highlight: 0 0 0 rgba(0, 0, 0, 0);
 
-  --glass-blur: blur(18px) saturate(125%);
-  --glass-blur-heavy: blur(24px) saturate(135%);
-  --glass-shadow: 0 10px 34px rgba(0, 0, 0, 0.34), 0 1px 2px rgba(0, 0, 0, 0.22);
-  --glass-shadow-hover: 0 14px 36px rgba(0, 0, 0, 0.4), 0 3px 10px rgba(0, 0, 0, 0.24);
-  --glass-shadow-dropdown: 0 18px 42px rgba(0, 0, 0, 0.5);
-  --glass-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.64);
+  --glass-blur: none;
+  --glass-blur-heavy: none;
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --glass-shadow-hover: 0 2px 6px rgba(0, 0, 0, 0.32);
+  --glass-shadow-dropdown: 0 4px 16px rgba(0, 0, 0, 0.36);
+  --glass-shadow-modal: 0 8px 24px rgba(0, 0, 0, 0.44);
 
   --glass-input-bg: rgba(22, 20, 25, 0.82);
   --glass-input-border: rgba(235, 229, 244, 0.14);
@@ -136,8 +139,6 @@
   --color-danger: #f08a9e;
   --color-danger-bg: rgba(240, 138, 158, 0.15);
   --color-danger-border: rgba(240, 138, 158, 0.34);
-  --color-success: #67c8a4;
-  --color-warning: #efbd73;
 
   --dim: rgba(5, 4, 7, 0.74);
   --toast-bg: rgba(42, 38, 47, 0.96);

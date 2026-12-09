@@ -70,7 +70,7 @@
 .brand-mark {
   width: 52px;
   height: 52px;
-  border-radius: 16px;
+  border-radius: 6px;
   overflow: hidden;
   padding: 0;
   border: 1px solid rgba(58, 48, 70, 0.2);
@@ -112,7 +112,7 @@
   width: 100%;
   padding: 4px;
   gap: 4px;
-  border-radius: 18px;
+  border-radius: 6px;
   background: var(--glass-bg-subtle);
   border: 1px solid var(--glass-border);
 }
@@ -126,7 +126,7 @@
   min-height: 44px;
   padding: 0 12px;
   border: none;
-  border-radius: 12px;
+  border-radius: 4px;
   background: transparent;
   color: var(--color-text-subtle);
   font-size: 14px;
@@ -136,10 +136,10 @@
 }
 
 .view-segment-btn.is-active {
-  background: var(--brand-gradient);
+  background: var(--brand-primary);
   color: #ffffff;
   font-weight: 700;
-  box-shadow: 0 4px 12px var(--brand-glow);
+  box-shadow: none;
 }
 
 .theme-toggle-btn {
@@ -150,7 +150,7 @@
   justify-content: center;
   padding: 0;
   border: 1px solid var(--glass-btn-border);
-  border-radius: 14px;
+  border-radius: 4px;
   background: var(--glass-btn-bg);
   color: var(--glass-btn-text);
   box-shadow: var(--glass-highlight);
@@ -183,7 +183,7 @@
   justify-content: space-between;
   gap: 10px;
   padding: 6px 10px 6px 14px;
-  border-radius: 16px;
+  border-radius: 6px;
   background: var(--glass-bg-subtle);
   border: 1px solid var(--glass-border-subtle);
   min-height: 46px;
@@ -212,7 +212,7 @@
 }
 
 .location-value {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--color-text-strong);
   overflow: hidden;
@@ -228,7 +228,7 @@
   min-height: 36px;
   padding: 0 10px;
   border: none;
-  border-radius: 10px;
+  border-radius: 4px;
   background: transparent;
   color: var(--brand-primary);
   font-size: 13px;
@@ -256,7 +256,7 @@
   gap: 8px;
   min-height: 48px;
   padding: 0 8px 0 14px;
-  border-radius: 18px;
+  border-radius: 6px;
   background: var(--glass-input-bg);
   border: 1px solid var(--glass-input-border);
   box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -288,7 +288,7 @@
   min-width: 40px;
   min-height: 40px;
   border: none;
-  border-radius: 10px;
+  border-radius: 4px;
   background: transparent;
   color: var(--color-text-hint);
   display: flex;
@@ -313,7 +313,7 @@
 .list-column {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 20px;
   min-width: 0;
 }
 
@@ -329,6 +329,66 @@
   height: 380px;
 }
 
+/* 모바일 지도 탭: 목록과 분리해 화면을 채우고, 선택 병원 미리보기를 하단에 표시 */
+@media (max-width: 1023.98px) {
+  .is-view-map #panel-list {
+    display: none;
+  }
+
+  .mobile-map-panel .map-sticky-inner {
+    height: calc(100dvh - 360px);
+    min-height: 360px;
+    max-height: 620px;
+  }
+}
+
+.mobile-map-sheet {
+  margin-top: 12px;
+  padding: 18px;
+  border-radius: var(--radius-card);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.mobile-map-sheet-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.mobile-map-sheet-name {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.mobile-map-sheet-address {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-subtle);
+  line-height: 1.45;
+}
+
+.mobile-map-sheet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mobile-map-sheet-btn {
+  min-height: 44px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
 /* 필터 바 */
 .filter-bar {
   display: flex;
@@ -339,10 +399,12 @@
   padding: 14px 16px;
   border: 1px solid var(--glass-border-subtle);
   border-radius: var(--radius-card);
-  background: var(--glass-bg-subtle);
-  box-shadow: var(--glass-highlight);
-  position: relative;
-  z-index: 30;
+  /* sticky이어도 가독성을 유지하되, backdrop-filter는 드롭다운 fixed 배경의 기준을 바꾸므로 쓰지 않습니다. */
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
+  position: sticky;
+  top: 4px;
+  z-index: 60;
 }
 
 .filter-summary {
@@ -361,11 +423,12 @@
 .filter-count {
   color: var(--brand-primary);
   margin-left: 6px;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
+  padding: 1px 6px;
+  border-radius: 4px;
   background: var(--glass-badge-bg);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .filter-subtitle {
@@ -385,7 +448,7 @@
 .filter-chip-btn {
   min-height: 40px;
   padding: 0 12px;
-  border-radius: 12px;
+  border-radius: 4px;
   font-size: 13px;
   font-weight: 700;
   color: var(--color-text-default);
@@ -408,13 +471,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 18px;
-  height: 18px;
+  min-width: 20px;
+  height: 20px;
   padding: 0 5px;
-  border-radius: 9999px;
+  border-radius: 4px;
   background: var(--glass-bg-strong);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 /* 드롭다운 메뉴 */
@@ -435,7 +499,7 @@
   z-index: 400;
   min-width: 210px;
   padding: 8px;
-  border-radius: 18px;
+  border-radius: 6px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -447,7 +511,7 @@
   min-height: 44px;
   padding: 8px 12px;
   border: none;
-  border-radius: 12px;
+  border-radius: 4px;
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -485,7 +549,7 @@
 }
 
 .dropdown-item-desc {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-text-hint);
 }
 
@@ -502,7 +566,7 @@
   width: 72px;
   min-height: 42px;
   padding: 0 10px;
-  border-radius: 10px;
+  border-radius: 4px;
   border: 1px solid var(--brand-primary);
   background: var(--glass-input-bg);
   color: var(--color-text-strong);
@@ -516,6 +580,22 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* 스크린리더 전용 텍스트 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .hospital-card {
@@ -544,32 +624,34 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 10px;
-  border-radius: 9999px;
-  background: var(--glass-badge-bg);
-  border: 1px solid var(--glass-badge-border);
+  padding: 2px 0 2px 8px;
+  border-radius: 0;
+  border-left: 3px solid var(--brand-primary);
   color: var(--glass-badge-text);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .distance-badge {
   display: inline-flex;
   align-items: center;
-  padding: 4px 10px;
-  border-radius: 9999px;
-  background: var(--glass-dist-bg);
-  color: var(--glass-dist-text);
-  font-size: 12px;
-  font-weight: 700;
+  padding: 2px 0;
+  border-radius: 0;
+  color: var(--color-text-subtle);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-variant-numeric: tabular-nums;
 }
 
 .bookmark-icon-btn {
   width: 44px;
   height: 44px;
-  margin: -8px -8px -8px 0;
+  margin: 0;
   border: none;
-  border-radius: 12px;
+  border-radius: 4px;
   background: transparent;
   color: var(--color-text-hint);
   display: inline-flex;
@@ -595,6 +677,23 @@
   font-weight: 700;
   color: var(--color-text-strong);
   line-height: 1.35;
+}
+
+/* 카드 제목(병원명) — 키보드로 상세 모달을 여는 기본 경로 */
+.hospital-name-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.hospital-name-btn:hover {
+  color: var(--brand-primary);
 }
 
 .hospital-address-group {
@@ -626,15 +725,55 @@
   flex: 1;
 }
 
+/* 상세 보기를 primary로 키우고 전화는 보조 액션으로 축소합니다. */
+.hospital-card-actions .card-detail-btn {
+  flex: 1.4;
+}
+
+.hospital-card-actions .card-phone-btn {
+  flex: 0 0 auto;
+  text-decoration: none;
+}
+
 /* 빈 상태 / 로딩 카드 */
 .state-card {
   padding: 40px 24px;
   border-radius: var(--radius-card);
-  text-align: center;
+  text-align: left;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   gap: 10px;
+}
+
+.state-card-title {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--color-text-strong);
+}
+
+.state-card-body {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--color-text-subtle);
+}
+
+.state-card .glass-btn-primary {
+  margin-top: 8px;
+  align-self: flex-start;
+}
+
+.footer-lead {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-text-subtle);
+}
+
+.footer-sub {
+  margin: 4px 0 0 0;
 }
 
 .loading-spinner {
@@ -644,6 +783,195 @@
   border-top-color: var(--brand-primary);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
+}
+
+/* 병원 카드 스켈레톤 (로딩 중) */
+.skeleton-card {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  cursor: default;
+}
+
+.skeleton-card:hover {
+  transform: none;
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
+  border-color: var(--glass-border);
+}
+
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.skeleton-line {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--glass-bg-subtle);
+}
+
+.skeleton-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--glass-bg-hover), transparent);
+  animation: skeletonShimmer 1.4s ease-in-out infinite;
+}
+
+.skeleton-line-badge {
+  width: 104px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+.skeleton-line-badge-short {
+  width: 88px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+.skeleton-line-name {
+  width: 62%;
+  height: 22px;
+}
+
+.skeleton-address-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.skeleton-line-address {
+  width: 88%;
+  height: 14px;
+}
+
+.skeleton-line-address-short {
+  width: 46%;
+  height: 12px;
+}
+
+.skeleton-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.skeleton-line-button {
+  flex: 1;
+  height: 44px;
+  border-radius: var(--radius-control);
+}
+
+/* 데이터 상태 안내 배너 */
+.data-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  background: var(--glass-badge-bg);
+  border: 1px solid var(--glass-badge-border);
+}
+
+.data-notice-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--glass-badge-text);
+  line-height: 1.5;
+}
+
+.data-notice-retry {
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+/* 위치 측정 스피너 */
+.location-spinner {
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--glass-border-subtle);
+  border-top-color: var(--brand-primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+
+/* 최근 검색어 · 추천 지역 칩 */
+.search-suggestions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.search-suggestions-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-hint);
+  margin-right: 2px;
+}
+
+.suggestion-chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.search-icon {
+  color: var(--color-text-hint);
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.custom-radius-unit {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.custom-radius-apply {
+  min-height: 42px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.suggestion-chip-clear {
+  color: var(--color-text-hint);
+}
+
+.empty-state-regions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+/* 카드 hover/focus 시 지도 핀과 함께 강조 */
+.hospital-list li[data-hovered='true'] .hospital-card {
+  border-color: var(--brand-primary);
+  box-shadow: var(--glass-shadow-hover);
+}
+
+.load-more-btn {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 /* 지도 컨테이너 & Leaflet 스태킹 격리 */
@@ -673,8 +1001,10 @@
   z-index: 20;
   max-width: calc(100% - 82px);
   padding: 8px 14px;
+  border-radius: 4px;
   font-size: 13px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-strong);
   pointer-events: none;
   white-space: nowrap;
@@ -696,7 +1026,7 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border-radius: 14px;
+  border-radius: 4px;
   color: var(--color-text-strong);
 }
 
@@ -721,9 +1051,8 @@
 .leaflet-control-attribution {
   background: var(--glass-bg-strong) !important;
   color: var(--color-text-hint) !important;
-  backdrop-filter: blur(8px);
-  border-top-left-radius: 8px;
-  font-size: 11px !important;
+  border-top-left-radius: 4px;
+  font-size: 12px !important;
 }
 
 .leaflet-control-attribution a {
@@ -741,11 +1070,12 @@
   align-items: center;
   gap: 5px;
   padding: 5px 10px;
-  border-radius: 9999px;
-  background: var(--brand-gradient);
+  border-radius: 4px;
+  background: var(--brand-primary);
   color: #ffffff;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   border: 2px solid var(--color-bg-base);
   box-shadow: var(--glass-shadow);
@@ -763,7 +1093,7 @@
   height: 0;
   border-left: 5px solid transparent;
   border-right: 5px solid transparent;
-  border-top: 6px solid var(--brand-primary-strong);
+  border-top: 6px solid var(--brand-primary);
 }
 
 .derm-pin-label {
@@ -779,7 +1109,7 @@
   color: var(--color-text-strong);
   border-color: var(--brand-primary);
   box-shadow: var(--glass-shadow-hover);
-  transform: translate(-50%, -108%) scale(1.06);
+  transform: translate(-50%, -100%) scale(1.06);
   z-index: 100;
 }
 
@@ -803,18 +1133,14 @@
   z-index: 2;
   width: 18px;
   height: 18px;
-  border-radius: 9999px;
-  background: #0284c7;
+  border-radius: 50%;
+  background: var(--brand-primary);
   border: 3px solid #ffffff;
-  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.5);
+  box-shadow: none;
 }
 
 .user-beacon-pulse {
-  position: absolute;
-  inset: -6px;
-  border-radius: 9999px;
-  background: rgba(2, 132, 199, 0.36);
-  animation: pulseRing 2s ease-out infinite;
+  display: none;
 }
 
 /* 상세 모달 / 바텀시트 */
@@ -823,8 +1149,6 @@
   inset: 0;
   z-index: 1000;
   background: var(--dim);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -836,8 +1160,9 @@
   max-width: 560px;
   max-height: 90dvh;
   overflow-y: auto;
-  border-top-left-radius: 26px;
-  border-top-right-radius: 26px;
+  outline: none;
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
   padding: 24px 20px calc(env(safe-area-inset-bottom, 0px) + 28px) 20px;
   display: flex;
   flex-direction: column;
@@ -864,12 +1189,12 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border-radius: 12px;
+  border-radius: 4px;
 }
 
 .modal-cert-banner {
   padding: 14px 16px;
-  border-radius: 18px;
+  border-radius: 6px;
   background: var(--glass-badge-bg);
   border: 1px solid var(--glass-badge-border);
   display: flex;
@@ -879,7 +1204,7 @@
 
 .modal-info-card {
   padding: 16px 18px;
-  border-radius: 20px;
+  border-radius: 6px;
   background: var(--glass-bg-subtle);
   border: 1px solid var(--glass-border-subtle);
   display: flex;
@@ -899,6 +1224,127 @@
 .map-link-row {
   display: flex;
   gap: 8px;
+}
+
+.modal-header-text {
+  min-width: 0;
+}
+
+.modal-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.modal-badge-count {
+  margin-left: 2px;
+}
+
+.modal-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--color-text-strong);
+  line-height: 1.3;
+}
+
+.modal-subtitle {
+  font-size: 14px;
+  color: var(--color-text-subtle);
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+.modal-cert-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--glass-badge-text);
+}
+
+.modal-cert-body {
+  font-size: 13px;
+  color: var(--color-text-subtle);
+  line-height: 1.55;
+}
+
+.modal-info-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.modal-info-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.modal-info-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-hint);
+}
+
+.modal-row-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-hint);
+}
+
+.modal-row-value {
+  color: var(--color-text-strong);
+  font-weight: 700;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.modal-tel-value {
+  color: var(--brand-primary);
+  font-weight: 700;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.modal-copy-btn {
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 13px;
+  border-radius: 4px;
+}
+
+.modal-address {
+  color: var(--color-text-strong);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.modal-address-detail {
+  color: var(--color-text-subtle);
+  font-size: 14px;
+}
+
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-call-btn {
+  min-height: 52px;
+  font-size: 16px;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.modal-disclaimer {
+  font-size: 13px;
+  color: var(--color-text-subtle);
+  text-align: left;
+  line-height: 1.5;
 }
 
 .btn-kakao {
@@ -930,7 +1376,7 @@
 .footer-glass-box {
   padding: 18px 20px;
   border-radius: var(--radius-card);
-  text-align: center;
+  text-align: left;
   font-size: 13px;
   color: var(--color-text-hint);
   line-height: 1.65;
@@ -940,9 +1386,10 @@
   margin: 10px 0 0 0;
   padding-top: 10px;
   border-top: 1px solid var(--glass-border-subtle);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums;
 }
 
 /* 플로팅 토스트 */
@@ -954,20 +1401,45 @@
   z-index: 1200;
   background: var(--toast-bg);
   color: var(--toast-text);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--glass-border);
   padding: 12px 20px;
-  border-radius: 9999px;
+  border-radius: 6px;
   font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
-  text-align: center;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
-  pointer-events: none;
-  max-width: calc(100% - 32px);
-  white-space: nowrap;
+  text-align: left;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  pointer-events: auto;
+  max-width: min(calc(100% - 32px), 560px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   animation: toastSlideFade 2.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.glass-toast.is-action {
+  border-radius: 6px;
+  animation-duration: 4s;
+  text-align: left;
+}
+
+.glass-toast-text {
+  overflow-wrap: anywhere;
+}
+
+.glass-toast-action {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 4px;
+  background: var(--glass-bg-strong);
+  color: var(--toast-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 /* 태블릿 / 데스크톱 반응형 레이아웃 */
@@ -1001,7 +1473,7 @@
   }
 
   .modal-sheet {
-    border-radius: 26px;
+    border-radius: 6px;
     padding: 28px;
     animation: modalPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -1009,6 +1481,11 @@
 
 @media (min-width: 1024px) {
   .mobile-only-toggle {
+    display: none;
+  }
+
+  /* 데스크톱에서는 우측 aside 지도만 표시하고, 인라인 모바일 지도는 숨깁니다. */
+  .map-column.is-mobile-visible {
     display: none;
   }
 
@@ -1029,5 +1506,54 @@
     height: calc(100dvh - 44px);
     min-height: 540px;
     max-height: 860px;
+  }
+}
+
+/* 터치 기기에서는 탭 후 hover가 고착되지 않도록 hover 스타일을 원복합니다. */
+@media (hover: none), (pointer: coarse) {
+  .glass-card:hover {
+    transform: none;
+    background: var(--glass-bg);
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-shadow), var(--glass-highlight);
+  }
+
+  .glass-card.is-selected:hover {
+    background: var(--glass-bg-strong);
+    border-color: var(--brand-primary);
+    box-shadow: var(--glass-shadow-hover);
+  }
+
+  .glass-btn:hover:not(:disabled) {
+    background: var(--glass-btn-bg);
+    border-color: var(--glass-btn-border);
+  }
+
+  .glass-btn-primary:hover:not(:disabled) {
+    filter: none;
+    box-shadow: none;
+  }
+
+  .dropdown-item:hover {
+    background: transparent;
+  }
+
+  .bookmark-icon-btn:hover {
+    background: transparent;
+    color: var(--color-text-hint);
+  }
+
+  .bookmark-icon-btn.is-saved:hover {
+    color: var(--color-danger);
+  }
+
+  .hospital-name-btn:hover {
+    color: inherit;
+  }
+
+  .skeleton-card:hover {
+    background: var(--glass-bg);
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-shadow), var(--glass-highlight);
   }
 }

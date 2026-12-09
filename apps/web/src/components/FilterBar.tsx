@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { SortOption } from '@real-derm-finder/shared';
 import { CheckIcon, ChevronDownIcon, HeartIcon } from './icons';
 
@@ -37,6 +37,10 @@ export function FilterBar({
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
   const [isCustomInputMode, setIsCustomInputMode] = useState(false);
   const [customKmInput, setCustomKmInput] = useState('');
+  const radiusTriggerRef = useRef<HTMLButtonElement>(null);
+  const sortTriggerRef = useRef<HTMLButtonElement>(null);
+  const radiusMenuRef = useRef<HTMLDivElement>(null);
+  const sortMenuRef = useRef<HTMLDivElement>(null);
 
   const trimmedQuery = searchQuery.trim();
   const isRadiusVisible = !trimmedQuery && !showBookmarksOnly;
@@ -47,6 +51,8 @@ export function FilterBar({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (isRadiusMenuOpen) radiusTriggerRef.current?.focus();
+        else if (isSortMenuOpen) sortTriggerRef.current?.focus();
         setIsRadiusMenuOpen(false);
         setIsSortMenuOpen(false);
         setIsCustomInputMode(false);
@@ -55,6 +61,35 @@ export function FilterBar({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isRadiusMenuOpen, isSortMenuOpen]);
+
+  // 메뉴 내부 화살표 키 탐색 (직접 입력 input에서는 기본 동작 유지)
+  const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).tagName === 'INPUT') return;
+    const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
+    if (!keys.includes(e.key)) return;
+
+    const items = Array.from(
+      e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])')
+    );
+    if (items.length === 0) return;
+
+    e.preventDefault();
+    const activeIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+    let nextIndex = activeIndex;
+    if (e.key === 'ArrowDown') nextIndex = activeIndex < 0 ? 0 : (activeIndex + 1) % items.length;
+    else if (e.key === 'ArrowUp') {
+      nextIndex = activeIndex < 0 ? items.length - 1 : (activeIndex - 1 + items.length) % items.length;
+    } else if (e.key === 'Home') nextIndex = 0;
+    else if (e.key === 'End') nextIndex = items.length - 1;
+
+    items[nextIndex]?.focus();
+  };
+
+  const focusFirstMenuItem = (menuRef: React.RefObject<HTMLDivElement | null>) => {
+    window.requestAnimationFrame(() => {
+      menuRef.current?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
+    });
+  };
 
   const handleApplyCustomRadius = () => {
     const val = parseInt(customKmInput.trim(), 10);
@@ -69,6 +104,7 @@ export function FilterBar({
     setIsRadiusMenuOpen(false);
     setIsCustomInputMode(false);
     onSelectRadius(val);
+    radiusTriggerRef.current?.focus();
   };
 
   let titleText = '내 주변 전문의 의원';
@@ -94,8 +130,14 @@ export function FilterBar({
       <div className="filter-summary">
         <div className="filter-title">
           {titleText}
-          <span className="filter-count">{resultCount}곳</span>
+          <span className="filter-count" aria-hidden="true">
+            {resultCount}곳
+          </span>
         </div>
+        {/* 검색·필터 변경 시 결과 수를 스크린리더에 알립니다. */}
+        <span className="sr-only" role="status" aria-live="polite">
+          {titleText} 검색 결과 {resultCount}곳
+        </span>
         <div className="filter-subtitle">{subtitleText}</div>
       </div>
 
@@ -118,12 +160,25 @@ export function FilterBar({
         {isRadiusVisible && (
           <div className="dropdown-anchor">
             <button
+              ref={radiusTriggerRef}
               type="button"
               className="glass-btn filter-chip-btn is-active"
+              aria-haspopup="menu"
+              aria-controls="radius-menu"
               onClick={() => {
-                setIsRadiusMenuOpen((prev) => !prev);
+                const willOpen = !isRadiusMenuOpen;
+                setIsRadiusMenuOpen(willOpen);
                 setIsSortMenuOpen(false);
                 setIsCustomInputMode(false);
+                if (willOpen) focusFirstMenuItem(radiusMenuRef);
+              }}
+              onKeyDown={(e) => {
+                if (!isRadiusMenuOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                  e.preventDefault();
+                  setIsRadiusMenuOpen(true);
+                  setIsSortMenuOpen(false);
+                  focusFirstMenuItem(radiusMenuRef);
+                }
               }}
               aria-expanded={isRadiusMenuOpen}
             >
@@ -148,7 +203,14 @@ export function FilterBar({
                     setIsCustomInputMode(false);
                   }}
                 />
-                <div className="dropdown-menu glass-panel-strong" role="menu">
+                <div
+                  ref={radiusMenuRef}
+                  id="radius-menu"
+                  className="dropdown-menu glass-panel-strong"
+                  role="menu"
+                  aria-label="검색 반경"
+                  onKeyDown={handleMenuKeyDown}
+                >
                   {[3, 5, 10].map((km) => {
                     const isSelected = radiusKm === km && !isCustomInputMode;
                     return (
@@ -162,6 +224,7 @@ export function FilterBar({
                           setIsRadiusMenuOpen(false);
                           setIsCustomInputMode(false);
                           onSelectRadius(km);
+                          radiusTriggerRef.current?.focus();
                         }}
                       >
                         <div className="dropdown-item-row">
@@ -213,11 +276,10 @@ export function FilterBar({
                         }}
                         autoFocus
                       />
-                      <span style={{ fontSize: '13px', fontWeight: 600 }}>km</span>
+                      <span className="custom-radius-unit">km</span>
                       <button
                         type="button"
-                        className="glass-btn-primary"
-                        style={{ minHeight: '42px', padding: '0 12px', fontSize: '13px' }}
+                        className="glass-btn-primary custom-radius-apply"
                         onClick={handleApplyCustomRadius}
                       >
                         적용
@@ -232,12 +294,25 @@ export function FilterBar({
 
         <div className="dropdown-anchor">
           <button
+            ref={sortTriggerRef}
             type="button"
             className="glass-btn filter-chip-btn"
+            aria-haspopup="menu"
+            aria-controls="sort-menu"
             onClick={() => {
-              setIsSortMenuOpen((prev) => !prev);
+              const willOpen = !isSortMenuOpen;
+              setIsSortMenuOpen(willOpen);
               setIsRadiusMenuOpen(false);
               setIsCustomInputMode(false);
+              if (willOpen) focusFirstMenuItem(sortMenuRef);
+            }}
+            onKeyDown={(e) => {
+              if (!isSortMenuOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                e.preventDefault();
+                setIsSortMenuOpen(true);
+                setIsRadiusMenuOpen(false);
+                focusFirstMenuItem(sortMenuRef);
+              }
             }}
             aria-expanded={isSortMenuOpen}
           >
@@ -256,7 +331,15 @@ export function FilterBar({
           {isSortMenuOpen && (
             <>
               <div className="dropdown-backdrop" onClick={() => setIsSortMenuOpen(false)} />
-              <div className="dropdown-menu glass-panel-strong" style={{ minWidth: '232px' }} role="menu">
+              <div
+                ref={sortMenuRef}
+                id="sort-menu"
+                className="dropdown-menu glass-panel-strong"
+                style={{ minWidth: '232px' }}
+                role="menu"
+                aria-label="정렬 기준"
+                onKeyDown={handleMenuKeyDown}
+              >
                 {SORT_OPTIONS.map((opt) => {
                   const isSelected = sortOption === opt.id;
                   return (
@@ -269,6 +352,7 @@ export function FilterBar({
                       onClick={() => {
                         onSelectSort(opt.id);
                         setIsSortMenuOpen(false);
+                        sortTriggerRef.current?.focus();
                       }}
                     >
                       <div className="dropdown-item-row">

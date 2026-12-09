@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { type Hospital, sanitizePhoneForTel } from '@real-derm-finder/shared';
 import { formatDistance } from '../utils/location';
 import { CloseIcon, CopyIcon, HeartIcon, PhoneIcon, ShareIcon } from './icons';
@@ -20,8 +20,14 @@ export function HospitalDetailModal({
   onShareHospital,
   onClose,
 }: HospitalDetailModalProps) {
+  const sheetRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!hospital) return;
+
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const sheet = sheetRef.current;
+    sheet?.focus();
 
     const prevOverflow = document.body.style.overflow;
     const prevScrollX = window.scrollX;
@@ -31,6 +37,30 @@ export function HospitalDetailModal({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
+        return;
+      }
+
+      // 모달 내부에서만 포커스가 순환하도록 랩핑합니다. (aria-modal 대응)
+      if (e.key !== 'Tab' || !sheet) return;
+
+      const focusables = Array.from(
+        sheet.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+
+      if (focusables.length === 0) return;
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+
+      if (e.shiftKey && (active === first || active === sheet)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -44,6 +74,11 @@ export function HospitalDetailModal({
         document.documentElement.style.scrollBehavior = prevScrollBehavior;
       }
       window.removeEventListener('keydown', handleKeyDown);
+
+      // 닫은 뒤에는 원래 트리거(카드/지도 핀)로 포커스를 돌려보냅니다.
+      if (previouslyFocused && document.contains(previouslyFocused)) {
+        previouslyFocused.focus({ preventScroll: true });
+      }
     };
   }, [hospital, onClose]);
 
@@ -60,31 +95,27 @@ export function HospitalDetailModal({
       aria-labelledby="hospital-modal-title"
       onClick={onClose}
     >
-      <div className="modal-sheet glass-panel-strong" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={sheetRef}
+        tabIndex={-1}
+        className="modal-sheet glass-panel-strong"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
+          <div className="modal-header-text">
+            <div className="modal-badge-row">
               <span className="specialist-badge">
-                피부과 전문의 <strong style={{ marginLeft: '2px' }}>{hospital.specialistCount}명</strong> 상주
+                피부과 전문의 <strong className="modal-badge-count">{hospital.specialistCount}명</strong> 상주
               </span>
               {hospital.distance !== undefined && (
                 <span className="distance-badge">현재 위치에서 {formatDistance(hospital.distance)}</span>
               )}
             </div>
 
-            <h2
-              id="hospital-modal-title"
-              style={{
-                margin: 0,
-                fontSize: '22px',
-                fontWeight: 800,
-                color: 'var(--color-text-strong)',
-                lineHeight: 1.3,
-              }}
-            >
+            <h2 id="hospital-modal-title" className="modal-title">
               {hospital.name}
             </h2>
-            <div style={{ fontSize: '14px', color: 'var(--color-text-subtle)', marginTop: '4px', fontWeight: 600 }}>
+            <div className="modal-subtitle">
               {hospital.category}
               {hospital.stationInfo ? ` · ${hospital.stationInfo}` : ''}
             </div>
@@ -107,7 +138,7 @@ export function HospitalDetailModal({
               aria-label="병원 링크 공유"
               title="병원 링크 공유"
             >
-              <ShareIcon size={17} />
+              <ShareIcon size={18} />
             </button>
             <button
               type="button"
@@ -116,75 +147,72 @@ export function HospitalDetailModal({
               aria-label="상세 정보 닫기"
               title="닫기"
             >
-              <CloseIcon size={19} />
+              <CloseIcon size={18} />
             </button>
           </div>
         </div>
 
         <div className="modal-cert-banner">
-          <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--glass-badge-text)' }}>
-            심평원 공인 피부과 전문의 기관
-          </div>
-          <div style={{ fontSize: '13px', color: 'var(--color-text-subtle)', lineHeight: 1.55 }}>
+          <div className="modal-cert-title">심평원 공인 피부과 전문의 기관</div>
+          <div className="modal-cert-body">
             비전문의 진료 기관과 달리 건강보험심사평가원에 정식 등록된 피부과 전문의가 상주하는 의료기관입니다.
           </div>
         </div>
 
         <div className="modal-info-card">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-              <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-text-hint)' }}>
+          <div className="modal-info-group">
+            <div className="modal-info-label-row">
+              <span className="modal-info-label">
                 도로명 주소
               </span>
               <button
                 type="button"
-                className="glass-btn"
-                style={{ minHeight: '34px', padding: '0 10px', fontSize: '12px', borderRadius: '10px' }}
+                className="glass-btn modal-copy-btn"
                 onClick={() => onCopyAddress(hospital.address)}
               >
-                <CopyIcon size={13} />
+                <CopyIcon size={14} />
                 <span>주소 복사</span>
               </button>
             </div>
-            <span style={{ color: 'var(--color-text-strong)', fontWeight: 600, fontSize: '15px', lineHeight: 1.45 }}>
+            <span className="modal-address">
               {hospital.address}
             </span>
             {hospital.addressDetail && (
-              <span style={{ color: 'var(--color-text-subtle)', fontSize: '14px' }}>
+              <span className="modal-address-detail">
                 {hospital.addressDetail}
               </span>
             )}
           </div>
 
           <div className="modal-info-row">
-            <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text-hint)' }}>
+            <span className="modal-row-label">
               상주 전문의 인원
             </span>
-            <span style={{ color: 'var(--color-text-strong)', fontWeight: 700 }}>
+            <span className="modal-row-value">
               피부과 전문의 {hospital.specialistCount}명
             </span>
           </div>
 
           <div className="modal-info-row">
-            <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text-hint)' }}>
+            <span className="modal-row-label">
               의료기관 종별
             </span>
-            <span style={{ color: 'var(--color-text-strong)', fontWeight: 700 }}>
+            <span className="modal-row-value">
               {hospital.category}
             </span>
           </div>
 
           <div className="modal-info-row">
-            <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text-hint)' }}>
+            <span className="modal-row-label">
               대표 전화번호
             </span>
-            <span style={{ color: 'var(--brand-primary)', fontWeight: 700 }}>
+            <span className="modal-tel-value">
               {hospital.tel}
             </span>
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <div className="modal-actions">
           <div className="map-link-row">
             <a
               href={kakaoMapUrl}
@@ -205,24 +233,13 @@ export function HospitalDetailModal({
             </a>
           </div>
 
-          <a
-            href={`tel:${sanitizePhoneForTel(hospital.tel)}`}
-            className="glass-btn-primary"
-            style={{ minHeight: '52px', fontSize: '16px', borderRadius: '16px' }}
-          >
+          <a href={`tel:${sanitizePhoneForTel(hospital.tel)}`} className="glass-btn-primary modal-call-btn">
             <PhoneIcon size={17} />
             <span>전화 문의 ({hospital.tel})</span>
           </a>
         </div>
 
-        <div
-          style={{
-            fontSize: '13px',
-            color: 'var(--color-text-subtle)',
-            textAlign: 'center',
-            lineHeight: 1.5,
-          }}
-        >
+        <div className="modal-disclaimer">
           진료시간·접수마감 및 세부 급여 항목은 병원 사정에 따라 상이하므로 내원 전 유선으로 확인해 주세요.
         </div>
       </div>

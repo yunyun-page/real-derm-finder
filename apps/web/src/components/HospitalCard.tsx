@@ -24,7 +24,9 @@ export function HospitalCard({
     >
       <div className="hospital-card-top">
         <div className="hospital-card-badges">
-          <span className="specialist-badge">피부과 전문의 {hospital.specialistCount}명</span>
+          <span className="specialist-badge">
+            피부과 전문의 <strong>{hospital.specialistCount}명</strong>
+          </span>
           {hospital.distance !== undefined && (
             <span className="distance-badge">내 위치에서 {formatDistance(hospital.distance)}</span>
           )}
@@ -44,7 +46,19 @@ export function HospitalCard({
         </button>
       </div>
 
-      <h3 className="hospital-name">{hospital.name}</h3>
+      <h3 className="hospital-name">
+        <button
+          type="button"
+          className="hospital-name-btn"
+          aria-haspopup="dialog"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(hospital);
+          }}
+        >
+          {hospital.name}
+        </button>
+      </h3>
 
       <div className="hospital-address-group">
         <span className="hospital-address">{hospital.address}</span>
@@ -56,8 +70,9 @@ export function HospitalCard({
       <div className="hospital-card-actions">
         <a
           href={`tel:${sanitizePhoneForTel(hospital.tel)}`}
-          className="glass-btn"
+          className="glass-btn card-phone-btn"
           onClick={(e) => e.stopPropagation()}
+          aria-label={`${hospital.name} 전화 문의`}
         >
           <PhoneIcon size={15} />
           <span>전화 문의</span>
@@ -65,7 +80,7 @@ export function HospitalCard({
 
         <button
           type="button"
-          className="glass-btn-primary"
+          className="glass-btn-primary card-detail-btn"
           onClick={(e) => {
             e.stopPropagation();
             onSelect(hospital);

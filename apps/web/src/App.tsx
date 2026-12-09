@@ -1,20 +1,23 @@
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef, useDeferredValue } from 'react';
 import type { Hospital, SortOption, ViewMode } from '@real-derm-finder/shared';
+import { sanitizePhoneForTel } from '@real-derm-finder/shared';
 import { AmbientBackground } from './components/AmbientBackground';
 import { Header } from './components/Header';
 import { FilterBar } from './components/FilterBar';
 import { HospitalCard } from './components/HospitalCard';
+import { HospitalCardSkeleton } from './components/HospitalCardSkeleton';
 import { InteractiveMap } from './components/InteractiveMap';
 import { HospitalDetailModal } from './components/HospitalDetailModal';
 import { useTheme } from './hooks/useTheme';
 import { useBookmarks } from './hooks/useBookmarks';
 import { useToast } from './hooks/useToast';
-import { calculateDistance, reverseGeocode, getRegionCoords } from './utils/location';
+import { calculateDistance, formatDistance, reverseGeocode, getRegionCoords } from './utils/location';
+import { PhoneIcon } from './components/icons';
 import {
   type FetchDermatologistsResult,
   fetchNearbyDermatologists,
   findFallbackHospitalById,
-  getAllFallbackHospitals,
+  loadFallbackHospitals,
 } from './services/hira';
 
 const DEFAULT_COORDS = {
@@ -24,7 +27,33 @@ const DEFAULT_COORDS = {
 
 const DEFAULT_RADIUS_KM = 3;
 
+const PAGE_SIZE = 20;
+
 const FALLBACK_SNAPSHOT_DATE = '2026.11.03';
+
+const RECENT_SEARCH_KEY = 'rdf_recent_searches';
+const MAX_RECENT_SEARCHES = 5;
+const RECOMMENDED_REGIONS = ['강남', '서초', '분당', '파주', '송파', '마포'];
+
+function loadRecentSearches(): string[] {
+  try {
+    const raw = window.localStorage.getItem(RECENT_SEARCH_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((v): v is string => typeof v === 'string').slice(0, MAX_RECENT_SEARCHES)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 공백으로 분리한 각 토큰이 병원 정보 어딘가에 포함되는지(AND) 검사합니다. */
+function matchesSearchTokens(hosp: Hospital, tokens: string[]): boolean {
+  const haystacks = [hosp.name, hosp.address, hosp.addressDetail, hosp.stationInfo].map((s) =>
+    s.toLowerCase()
+  );
+  return tokens.every((token) => haystacks.some((field) => field.includes(token)));
+}
 
 function sortHospitals(list: Hospital[], sortOption: SortOption): Hospital[] {
   const sorted = [...list];
@@ -87,34 +116,40 @@ function formatUpdatedDateTimeKst(isoString: string | null): string {
     : '';
 }
 
-function getInitialDeepLinkHospital(): Hospital | null {
+function getInitialDeepLinkHospitalId(): string | null {
   if (typeof window === 'undefined') return null;
-  const id = new URLSearchParams(window.location.search).get('hospital');
-  if (!id) return null;
-  return findFallbackHospitalById(id, DEFAULT_COORDS.lat, DEFAULT_COORDS.lng);
+  return new URLSearchParams(window.location.search).get('hospital');
 }
 
 export function App() {
   const { isDark, themePreference, setThemePreference } = useTheme();
   const { bookmarkedIds, isBookmarked, toggleBookmark, bookmarkCount } = useBookmarks();
-  const { toastMessage, toastKey, showToast } = useToast();
+  const { toastMessage, toastAction, toastKey, showToast, handleToastAction } = useToast();
   const scrollProgressRef = useRef<HTMLDivElement>(null);
 
-  const [initialDeepLink] = useState<Hospital | null>(getInitialDeepLinkHospital);
+  const [initialDeepLinkId] = useState<string | null>(getInitialDeepLinkHospitalId);
+  const [fallbackHospitals, setFallbackHospitals] = useState<Hospital[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  // 입력값 자체는 즉시 반영하되, 무거운 전국 필터링은 deferred 값으로 수행합니다.
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const [recentSearches, setRecentSearches] = useState<string[]>(loadRecentSearches);
   const [sortOption, setSortOption] = useState<SortOption>('distance');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [showBookmarksOnly, setShowBookmarksOnly] = useState(false);
 
-  const [selectedHospital, setSelectedHospital] = useState<Hospital | null>(initialDeepLink);
-  const [isDetailOpen, setIsDetailOpen] = useState<boolean>(initialDeepLink !== null);
+  const [selectedHospital, setSelectedHospital] = useState<Hospital | null>(null);
+  const [isDetailOpen, setIsDetailOpen] = useState<boolean>(false);
 
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number }>(DEFAULT_COORDS);
   const [locationName, setLocationName] = useState<string>('위치 찾는 중...');
   const [isLocating, setIsLocating] = useState<boolean>(true);
+  const [hasLocationFix, setHasLocationFix] = useState<boolean>(false);
+  const [locationDenied, setLocationDenied] = useState<boolean>(false);
+  const [hoveredHospitalId, setHoveredHospitalId] = useState<string | null>(null);
 
   const [hospitals, setHospitals] = useState<Hospital[]>([]);
   const [isLoadingHospitals, setIsLoadingHospitals] = useState<boolean>(true);
+  const [hospitalLoadError, setHospitalLoadError] = useState<string | null>(null);
   const [dataUpdatedAt, setDataUpdatedAt] = useState<string | null>(null);
   const [isFallbackData, setIsFallbackData] = useState<boolean>(false);
   const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_RADIUS_KM);
@@ -167,6 +202,71 @@ export function App() {
   const locationRequestPendingRef = useRef<boolean>(false);
   const hasLocationFixRef = useRef<boolean>(false);
   const modalHistoryPushedRef = useRef<boolean>(false);
+  const listScrollYRef = useRef<number>(0);
+
+  // 검색어가 일정 시간 유지되면 최근 검색어로 저장합니다.
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (q.length < 2) return;
+    const timer = window.setTimeout(() => {
+      setRecentSearches((prev) => {
+        const next = [q, ...prev.filter((item) => item !== q)].slice(0, MAX_RECENT_SEARCHES);
+        try {
+          window.localStorage.setItem(RECENT_SEARCH_KEY, JSON.stringify(next));
+        } catch {
+          // 저장 실패 시에도 화면 상태는 유지합니다.
+        }
+        return next;
+      });
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  const handleClearRecentSearches = useCallback(() => {
+    setRecentSearches([]);
+    try {
+      window.localStorage.removeItem(RECENT_SEARCH_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // 전국 검색/저장 목록/딥링크가 필요한 경우에만 폴백 데이터를 불러옵니다.
+  const fallbackLoadRequestedRef = useRef<boolean>(false);
+  useEffect(() => {
+    const needsFallback =
+      Boolean(initialDeepLinkId) ||
+      deferredSearchQuery.trim().length > 0 ||
+      showBookmarksOnly;
+    if (!needsFallback || fallbackLoadRequestedRef.current) return;
+    fallbackLoadRequestedRef.current = true;
+
+    let isMounted = true;
+    void loadFallbackHospitals().then((list) => {
+      if (isMounted) setFallbackHospitals(list);
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [initialDeepLinkId, deferredSearchQuery, showBookmarksOnly]);
+
+  // 딥링크로 열린 병원은 폴백 로드 완료 후 상세 모달로 엽니다.
+  useEffect(() => {
+    if (!initialDeepLinkId) return;
+    let isMounted = true;
+    void findFallbackHospitalById(
+      initialDeepLinkId,
+      DEFAULT_COORDS.lat,
+      DEFAULT_COORDS.lng
+    ).then((hosp) => {
+      if (!isMounted || !hosp) return;
+      setSelectedHospital(hosp);
+      setIsDetailOpen(true);
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [initialDeepLinkId]);
 
   const applyFetchMeta = useCallback((result: FetchDermatologistsResult) => {
     if (result.updatedAt) {
@@ -189,6 +289,7 @@ export function App() {
     async (lat: number, lng: number, rKm: number) => {
       const reqId = ++requestIdRef.current;
       setIsLoadingHospitals(true);
+      setHospitalLoadError(null);
       try {
         const result = await fetchNearbyDermatologists(lat, lng, rKm * 1000);
         if (reqId === requestIdRef.current) {
@@ -199,6 +300,7 @@ export function App() {
         console.error('[HIRA] Failed to fetch hospitals:', err);
         if (reqId === requestIdRef.current) {
           setHospitals([]);
+          setHospitalLoadError('병원 목록을 불러오지 못했습니다.');
         }
       } finally {
         if (reqId === requestIdRef.current) {
@@ -224,6 +326,7 @@ export function App() {
       .catch(() => {
         if (isMounted && initialReqId === requestIdRef.current) {
           setIsLoadingHospitals(false);
+          setHospitalLoadError('병원 목록을 불러오지 못했습니다.');
         }
       });
 
@@ -246,6 +349,8 @@ export function App() {
         if (!isMounted || locationRequestId !== locationRequestIdRef.current) return;
         const { latitude, longitude } = position.coords;
         hasLocationFixRef.current = true;
+        setHasLocationFix(true);
+        setLocationDenied(false);
         const gpsReqId = ++requestIdRef.current;
         setUserCoords({ lat: latitude, lng: longitude });
 
@@ -269,6 +374,7 @@ export function App() {
           setLocationName(await namePromise);
           if (gpsReqId === requestIdRef.current) {
             setIsLoadingHospitals(false);
+            setHospitalLoadError('병원 목록을 불러오지 못했습니다.');
           }
         } finally {
           if (isMounted && locationRequestId === locationRequestIdRef.current) {
@@ -286,7 +392,7 @@ export function App() {
         locationRequestPendingRef.current = false;
 
         if (error.code === error.PERMISSION_DENIED) {
-          showToast('위치 권한을 허용하시면 내 주변 병원이 자동 정렬됩니다.');
+          setLocationDenied(true);
         }
       },
       {
@@ -324,6 +430,8 @@ export function App() {
         if (locationRequestId !== locationRequestIdRef.current) return;
         const { latitude, longitude } = position.coords;
         hasLocationFixRef.current = true;
+        setHasLocationFix(true);
+        setLocationDenied(false);
         setUserCoords({ lat: latitude, lng: longitude });
 
         const resolvedName = await reverseGeocode(latitude, longitude);
@@ -345,6 +453,7 @@ export function App() {
         let errorMsg = '위치 정보를 가져오지 못했습니다.';
         if (error.code === error.PERMISSION_DENIED) {
           errorMsg = '위치 권한을 허용하시면 가까운 병원이 자동 정렬됩니다.';
+          setLocationDenied(true);
         } else if (error.code === error.TIMEOUT) {
           errorMsg = '위치 응답 시간이 초과되었습니다.';
         }
@@ -405,6 +514,12 @@ export function App() {
     },
     [loadHospitals, showToast, userCoords.lat, userCoords.lng]
   );
+
+  // 병원 목록 재조회 (에러 상태 또는 폴백 데이터 안내에서 사용)
+  const handleRetryLoad = useCallback(() => {
+    setHospitalLoadError(null);
+    loadHospitals(userCoords.lat, userCoords.lng, radiusKm);
+  }, [loadHospitals, radiusKm, userCoords.lat, userCoords.lng]);
 
   // 검색어에서 지역명 감지 시 해당 지역 심평원 데이터 병합
   useEffect(() => {
@@ -473,6 +588,27 @@ export function App() {
     }
   }, []);
 
+  // 모바일 지도: 핀 탭 시 모달을 바로 열지 않고 하단 미리보기 시트에 선택 상태만 반영합니다.
+  const handleSelectHospitalOnMobileMap = useCallback((hosp: Hospital) => {
+    setSelectedHospital(hosp);
+  }, []);
+
+  // 목록 ↔ 지도 전환 시 목록 스크롤 위치를 저장/복원합니다.
+  const handleViewModeChange = useCallback(
+    (mode: ViewMode) => {
+      if (mode === 'map' && viewMode === 'list') {
+        listScrollYRef.current = window.scrollY;
+      }
+      setViewMode(mode);
+      if (mode === 'list' && viewMode === 'map') {
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: listScrollYRef.current, behavior: 'auto' });
+        });
+      }
+    },
+    [viewMode]
+  );
+
   const handleCloseDetail = useCallback(() => {
     setIsDetailOpen(false);
     if (modalHistoryPushedRef.current) {
@@ -490,9 +626,19 @@ export function App() {
   const handleToggleBookmark = useCallback(
     (hosp: Hospital) => {
       const added = toggleBookmark(hosp.id);
-      showToast(
-        added ? `'${hosp.name}'을(를) 저장했습니다.` : `'${hosp.name}' 저장을 해제했습니다.`
-      );
+      if (added) {
+        showToast(`'${hosp.name}'을(를) 저장했습니다.`);
+      } else {
+        showToast(`'${hosp.name}' 저장을 해제했습니다.`, {
+          durationMs: 4000,
+          action: {
+            label: '되돌리기',
+            onAction: () => {
+              toggleBookmark(hosp.id);
+            },
+          },
+        });
+      }
     },
     [showToast, toggleBookmark]
   );
@@ -532,12 +678,16 @@ export function App() {
     [showToast]
   );
 
-  // 필터링 및 정렬된 최종 병원 목록
+  // 필터링 및 정렬된 최종 병원 목록 (검색은 deferred 쿼리 + 공백 토큰 AND 매칭)
   const filteredHospitals = useMemo(() => {
-    const trimmed = searchQuery.trim().toLowerCase();
+    const trimmed = deferredSearchQuery.trim().toLowerCase();
+    const tokens = trimmed ? trimmed.split(/\s+/).filter(Boolean) : [];
 
     if (showBookmarksOnly) {
-      const fallbackAll = getAllFallbackHospitals(userCoords.lat, userCoords.lng);
+      const fallbackAll = fallbackHospitals.map((h) => ({
+        ...h,
+        distance: calculateDistance(userCoords.lat, userCoords.lng, h.lat, h.lng),
+      }));
       const combinedMap = new Map<string, Hospital>();
       for (const h of fallbackAll) combinedMap.set(h.id, h);
       for (const h of hospitals) combinedMap.set(h.id, h);
@@ -549,14 +699,8 @@ export function App() {
           distance: calculateDistance(userCoords.lat, userCoords.lng, hosp.lat, hosp.lng),
         }));
 
-      if (trimmed) {
-        bookmarkedList = bookmarkedList.filter(
-          (hosp) =>
-            hosp.name.toLowerCase().includes(trimmed) ||
-            hosp.address.toLowerCase().includes(trimmed) ||
-            hosp.addressDetail.toLowerCase().includes(trimmed) ||
-            hosp.stationInfo.toLowerCase().includes(trimmed)
-        );
+      if (tokens.length > 0) {
+        bookmarkedList = bookmarkedList.filter((hosp) => matchesSearchTokens(hosp, tokens));
       }
 
       return sortHospitals(bookmarkedList, sortOption);
@@ -574,7 +718,10 @@ export function App() {
       return sortHospitals(nearby, sortOption);
     }
 
-    const fallbackAll = getAllFallbackHospitals(userCoords.lat, userCoords.lng);
+    const fallbackAll = fallbackHospitals.map((h) => ({
+      ...h,
+      distance: calculateDistance(userCoords.lat, userCoords.lng, h.lat, h.lng),
+    }));
     const combinedMap = new Map<string, Hospital>();
     for (const h of fallbackAll) combinedMap.set(h.id, h);
     for (const h of hospitals) combinedMap.set(h.id, h);
@@ -584,16 +731,20 @@ export function App() {
         ...hosp,
         distance: calculateDistance(userCoords.lat, userCoords.lng, hosp.lat, hosp.lng),
       }))
-      .filter(
-        (hosp) =>
-          hosp.name.toLowerCase().includes(trimmed) ||
-          hosp.address.toLowerCase().includes(trimmed) ||
-          hosp.addressDetail.toLowerCase().includes(trimmed) ||
-          hosp.stationInfo.toLowerCase().includes(trimmed)
-      );
+      .filter((hosp) => matchesSearchTokens(hosp, tokens));
 
     return sortHospitals(searchList, sortOption);
-  }, [bookmarkedIds, hospitals, radiusKm, searchQuery, showBookmarksOnly, sortOption, userCoords]);
+  }, [bookmarkedIds, hospitals, fallbackHospitals, radiusKm, deferredSearchQuery, showBookmarksOnly, sortOption, userCoords]);
+
+  // 검색 조건이 바뀌면 페이지네이션을 초기화합니다. (렌더 중 리셋 패턴)
+  const criteriaKey = `${deferredSearchQuery}|${sortOption}|${radiusKm}|${showBookmarksOnly}|${userCoords.lat},${userCoords.lng}`;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [prevCriteriaKey, setPrevCriteriaKey] = useState(criteriaKey);
+  if (prevCriteriaKey !== criteriaKey) {
+    setPrevCriteriaKey(criteriaKey);
+    setVisibleCount(PAGE_SIZE);
+  }
+  const visibleHospitals = filteredHospitals.slice(0, visibleCount);
 
   return (
     <>
@@ -605,18 +756,55 @@ export function App() {
           <Header
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
+            recentSearches={recentSearches}
+            recommendedRegions={RECOMMENDED_REGIONS}
+            onClearRecentSearches={handleClearRecentSearches}
             locationName={locationName}
             isLocating={isLocating}
             onRefreshLocation={handleRefreshLocation}
             viewMode={viewMode}
-            onViewModeChange={setViewMode}
+            onViewModeChange={handleViewModeChange}
             themePreference={themePreference}
             onThemePreferenceChange={setThemePreference}
             isDark={isDark}
           />
 
-          <main className="workspace-grid">
+          <main className={`workspace-grid is-view-${viewMode}`}>
             <section className="list-column" aria-label="피부과 전문의 병원 목록">
+              {/* 실시간 심평원 연결 지연 시 내장 데이터 사용 안내 */}
+              {isFallbackData && !showBookmarksOnly && (
+                <div className="glass-panel data-notice" role="status">
+                  <span className="data-notice-text">
+                    실시간 심평원 연결이 지연되어 {FALLBACK_SNAPSHOT_DATE} 기준 내장 데이터를 표시하고 있습니다.
+                  </span>
+                  <button
+                    type="button"
+                    className="glass-btn-primary data-notice-retry"
+                    onClick={handleRetryLoad}
+                  >
+                    다시 시도
+                  </button>
+                </div>
+              )}
+
+              {/* 위치 미확정/권한 거부 시 기준 좌표와 다음 행동을 지속적으로 안내합니다. */}
+              {!hasLocationFix && !isLocating && (
+                <div className="glass-panel data-notice location-notice" role="status">
+                  <span className="data-notice-text">
+                    {locationDenied
+                      ? '위치 권한이 없어 서울 중구 기준으로 거리를 표시합니다. 위치를 허용하면 내 주변 순서로 자동 정렬됩니다.'
+                      : '위치가 아직 설정되지 않아 서울 중구 기준으로 거리를 표시합니다. 위치 재설정 또는 지역명 검색을 이용해 보세요.'}
+                  </span>
+                  <button
+                    type="button"
+                    className="glass-btn-primary data-notice-retry"
+                    onClick={handleRefreshLocation}
+                  >
+                    위치 재설정
+                  </button>
+                </div>
+              )}
+
               <FilterBar
                 resultCount={filteredHospitals.length}
                 searchQuery={searchQuery}
@@ -630,57 +818,107 @@ export function App() {
                 onInvalidRadius={showToast}
               />
 
-              {/* 모바일 지도 모드 시 상단에 지도 먼저 노출 */}
+              {/* 모바일 지도 패널: 목록과 분리되어 화면을 채우고, 선택 병원 미리보기를 하단에 표시합니다. */}
               {viewMode === 'map' && (
-                <div className="map-column is-mobile-visible">
+                <div
+                  id="panel-map"
+                  role="tabpanel"
+                  aria-labelledby="tab-map"
+                  className="map-column is-mobile-visible mobile-map-panel"
+                >
                   <div className="map-sticky-inner">
                     <InteractiveMap
                       hospitals={filteredHospitals}
                       selectedHospital={selectedHospital}
-                      onSelectHospital={handleSelectHospital}
+                      highlightedHospitalId={hoveredHospitalId}
+                      onSelectHospital={handleSelectHospitalOnMobileMap}
                       userCoords={userCoords}
                       focusCoords={mapFocusCoords}
                       locationName={locationName}
                     />
                   </div>
+                  {selectedHospital && (
+                    <div className="glass-panel-strong mobile-map-sheet" aria-live="polite">
+                      <div className="mobile-map-sheet-info">
+                        <span className="specialist-badge">
+                          피부과 전문의 {selectedHospital.specialistCount}명
+                        </span>
+                        <h3 className="mobile-map-sheet-name">{selectedHospital.name}</h3>
+                        <p className="mobile-map-sheet-address">
+                          {selectedHospital.address}
+                          {selectedHospital.distance !== undefined &&
+                            ` · ${formatDistance(selectedHospital.distance)}`}
+                        </p>
+                      </div>
+                      <div className="mobile-map-sheet-actions">
+                        <a
+                          href={`tel:${sanitizePhoneForTel(selectedHospital.tel)}`}
+                          className="glass-btn mobile-map-sheet-btn"
+                          aria-label={`${selectedHospital.name}에 전화 문의`}
+                        >
+                          <PhoneIcon size={16} />
+                          <span>전화</span>
+                        </a>
+                        <button
+                          type="button"
+                          className="glass-btn-primary mobile-map-sheet-btn"
+                          onClick={() => handleSelectHospital(selectedHospital)}
+                        >
+                          상세 보기
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
+              <div id="panel-list" role="tabpanel" aria-labelledby="tab-list" tabIndex={0}>
               {isLoadingHospitals && !showBookmarksOnly ? (
-                <div className="glass-panel state-card">
-                  <div className="loading-spinner" />
-                  <h2 style={{ margin: '6px 0 0 0', fontSize: '16px', fontWeight: 700, color: 'var(--color-text-strong)' }}>
-                    건강보험심사평가원 데이터 조회 중
+                <div className="hospital-list" aria-busy="true" aria-label="병원 목록 불러오는 중">
+                  <HospitalCardSkeleton />
+                  <HospitalCardSkeleton />
+                  <HospitalCardSkeleton />
+                </div>
+              ) : hospitalLoadError && !showBookmarksOnly ? (
+                <div className="glass-panel state-card" role="alert">
+                  <h2 className="state-card-title">
+                    {hospitalLoadError}
                   </h2>
-                  <p style={{ margin: 0, fontSize: '14px', color: 'var(--color-text-subtle)' }}>
-                    내 주변 피부과 전문의 의원을 찾고 있습니다...
+                  <p className="state-card-body">
+                    네트워크 연결을 확인한 뒤 다시 시도해 주세요.
                   </p>
+                  <button
+                    type="button"
+                    className="glass-btn-primary"
+                                        onClick={handleRetryLoad}
+                  >
+                    다시 시도
+                  </button>
                 </div>
               ) : filteredHospitals.length === 0 ? (
                 <div className="glass-panel state-card">
                   {showBookmarksOnly ? (
                     <>
-                      <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'var(--color-text-strong)' }}>
+                      <h2 className="state-card-title">
                         저장한 피부과 의원이 없습니다
                       </h2>
-                      <p style={{ margin: 0, fontSize: '14px', color: 'var(--color-text-subtle)', lineHeight: 1.6 }}>
+                      <p className="state-card-body">
                         병원 카드의 하트 버튼을 눌러 자주 찾는 피부과를 저장해 보세요.
                       </p>
                       <button
                         type="button"
                         className="glass-btn-primary"
-                        style={{ marginTop: '8px' }}
-                        onClick={() => setShowBookmarksOnly(false)}
+                                                onClick={() => setShowBookmarksOnly(false)}
                       >
                         전체 병원 보기
                       </button>
                     </>
                   ) : searchQuery.trim() ? (
                     <>
-                      <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'var(--color-text-strong)' }}>
+                      <h2 className="state-card-title">
                         '{searchQuery.trim()}' 검색 결과가 없습니다
                       </h2>
-                      <p style={{ margin: 0, fontSize: '14px', color: 'var(--color-text-subtle)', lineHeight: 1.6 }}>
+                      <p className="state-card-body">
                         일치하는 피부과 전문의 병원을 찾을 수 없습니다.
                         <br />
                         다른 병원명이나 지역명(예: 강남, 분당, 서초 등)을 입력해 보세요.
@@ -688,25 +926,35 @@ export function App() {
                       <button
                         type="button"
                         className="glass-btn-primary"
-                        style={{ marginTop: '8px' }}
-                        onClick={() => setSearchQuery('')}
+                                                onClick={() => setSearchQuery('')}
                       >
                         검색어 초기화
                       </button>
+                      <div className="empty-state-regions" aria-label="추천 지역">
+                        {RECOMMENDED_REGIONS.map((region) => (
+                          <button
+                            key={region}
+                            type="button"
+                            className="glass-btn suggestion-chip"
+                            onClick={() => setSearchQuery(region)}
+                          >
+                            {region}
+                          </button>
+                        ))}
+                      </div>
                     </>
                   ) : (
                     <>
-                      <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'var(--color-text-strong)' }}>
+                      <h2 className="state-card-title">
                         반경 {radiusKm}km 내 전문의 병원이 없습니다
                       </h2>
-                      <p style={{ margin: 0, fontSize: '14px', color: 'var(--color-text-subtle)' }}>
+                      <p className="state-card-body">
                         상단 검색 반경({radiusKm}km)을 넓히거나 지역명으로 검색해 보세요.
                       </p>
                       <button
                         type="button"
                         className="glass-btn-primary"
-                        style={{ marginTop: '8px' }}
-                        onClick={() => handleSelectRadius(10)}
+                                                onClick={() => handleSelectRadius(10)}
                       >
                         반경 10km로 넓히기
                       </button>
@@ -714,19 +962,38 @@ export function App() {
                   )}
                 </div>
               ) : (
-                <div className="hospital-list">
-                  {filteredHospitals.map((hospital) => (
-                    <HospitalCard
+                <ul className="hospital-list">
+                  {visibleHospitals.map((hospital) => (
+                    <li
                       key={hospital.id}
-                      hospital={hospital}
-                      isSelected={selectedHospital?.id === hospital.id}
-                      isBookmarked={isBookmarked(hospital.id)}
-                      onSelect={handleSelectHospital}
-                      onToggleBookmark={handleToggleBookmark}
-                    />
+                      id={`hospital-card-${hospital.id}`}
+                      data-hovered={hoveredHospitalId === hospital.id ? 'true' : undefined}
+                      onMouseEnter={() => setHoveredHospitalId(hospital.id)}
+                      onMouseLeave={() => setHoveredHospitalId(null)}
+                      onFocus={() => setHoveredHospitalId(hospital.id)}
+                      onBlur={() => setHoveredHospitalId(null)}
+                    >
+                      <HospitalCard
+                        hospital={hospital}
+                        isSelected={selectedHospital?.id === hospital.id}
+                        isBookmarked={isBookmarked(hospital.id)}
+                        onSelect={handleSelectHospital}
+                        onToggleBookmark={handleToggleBookmark}
+                      />
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
+              {filteredHospitals.length > visibleCount && (
+                <button
+                  type="button"
+                  className="glass-btn load-more-btn"
+                  onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                >
+                  병원 더 보기 ({filteredHospitals.length - visibleCount}곳 남음)
+                </button>
+              )}
+              </div>
             </section>
 
             {/* 데스크톱 스플릿 우측 sticky 지도 패널 */}
@@ -735,6 +1002,7 @@ export function App() {
                 <InteractiveMap
                   hospitals={filteredHospitals}
                   selectedHospital={selectedHospital}
+                  highlightedHospitalId={hoveredHospitalId}
                   onSelectHospital={handleSelectHospital}
                   userCoords={userCoords}
                   focusCoords={mapFocusCoords}
@@ -747,10 +1015,10 @@ export function App() {
 
         <footer className="app-footer">
           <div className="glass-panel footer-glass-box">
-            <p style={{ margin: 0, fontWeight: 600, color: 'var(--color-text-subtle)' }}>
+            <p className="footer-lead">
               본 서비스는 건강보험심사평가원 병원정보서비스 공공데이터를 기반으로 제공됩니다.
             </p>
-            <p style={{ margin: '4px 0 0 0' }}>
+            <p className="footer-sub">
               의료법 제56조를 준수하며, 환자 유인·알선이나 특정 병원 광고 수수료를 수취하지 않습니다.
             </p>
             <p className="footer-data-meta">
@@ -769,8 +1037,18 @@ export function App() {
         </footer>
 
         {toastMessage && (
-          <div key={toastKey} className="glass-toast" role="status" aria-live="polite">
-            {toastMessage}
+          <div
+            key={toastKey}
+            className={`glass-toast ${toastAction ? 'is-action' : ''}`}
+            role="status"
+            aria-live="polite"
+          >
+            <span className="glass-toast-text">{toastMessage}</span>
+            {toastAction && (
+              <button type="button" className="glass-toast-action" onClick={handleToastAction}>
+                {toastAction.label}
+              </button>
+            )}
           </div>
         )}
 

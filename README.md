@@ -31,9 +31,9 @@ real-derm-finder/
    - **Workers KV (`SKIN_KV`)** 캐싱 및 **GitHub Actions 스케줄(`.github/workflows/sync-hira.yml`, 매일 04:00 KST)** 전국 데이터 자동 갱신
    - `HIRA_API_KEY` 및 `SYNC_SECRET` 시크릿 격리 보관
    - Workers Logs + Traces 활성화 (`observability.enabled: true`)
-   - 로컬 개발 또는 API 미설정(`503`) 상태에서도 `apps/web/src/data/fallbackHospitals.json`(1,000건)으로 자동 폴백 동작
+   - 로컬 개발 또는 API 미설정(`503`) 상태에서도 `apps/web/public/data/fallbackHospitals.json`(1,000건)으로 자동 폴백 동작
 3. **UI & 기능**
-   - 라이트(`#FF8D28`) / 다크(`#6155F5`) 듀얼 아이콘 & Glass UI 테마
+   - 라이트/다크 Glass UI 테마(`apps/web/src/styles/tokens.css` 기준: 라벤더 `#65527f` · 오렌지 보조색 `#FF8D28`)
    - 데스크톱 2컬럼 스플릿(목록 + Sticky 지도) & 모바일 목록/지도 세그먼트 전환
    - Leaflet + OpenStreetMap 지도, 반경(`3km`/`5km`/`10km`/직접 입력), 정렬, 관심 병원 저장, 주소 복사, `?hospital=<id>` 링크 공유
 

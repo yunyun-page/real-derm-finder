@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { ViewMode } from '@real-derm-finder/shared';
 import {
   CloseIcon,
@@ -15,6 +16,9 @@ import type { ThemePreference } from '../hooks/useTheme';
 interface HeaderProps {
   searchQuery: string;
   onSearchChange: (value: string) => void;
+  recentSearches?: string[];
+  recommendedRegions?: string[];
+  onClearRecentSearches?: () => void;
   locationName: string;
   isLocating: boolean;
   onRefreshLocation: () => void;
@@ -40,6 +44,9 @@ const NEXT_THEME_PREFERENCE: Record<ThemePreference, ThemePreference> = {
 export function Header({
   searchQuery,
   onSearchChange,
+  recentSearches = [],
+  recommendedRegions = [],
+  onClearRecentSearches,
   locationName,
   isLocating,
   onRefreshLocation,
@@ -53,6 +60,28 @@ export function Header({
     themePreference === 'system' ? MonitorIcon : themePreference === 'light' ? SunIcon : MoonIcon;
   const nextThemePreference = NEXT_THEME_PREFERENCE[themePreference];
   const themeControlLabel = `현재 테마: ${THEME_LABELS[themePreference]}. 다음 테마: ${THEME_LABELS[nextThemePreference]}`;
+  const listTabRef = useRef<HTMLButtonElement>(null);
+  const mapTabRef = useRef<HTMLButtonElement>(null);
+
+  // 탭 패턴: 선택된 탭만 Tab 순서에 포함하고, 화살표 키로 탭을 전환합니다.
+  const handleTabKeyDown = (e: React.KeyboardEvent) => {
+    const modes: ViewMode[] = ['list', 'map'];
+    const currentIndex = modes.indexOf(viewMode);
+    let nextMode: ViewMode | null = null;
+
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextMode = modes[(currentIndex + 1) % modes.length];
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      nextMode = modes[(currentIndex - 1 + modes.length) % modes.length];
+    } else if (e.key === 'Home') nextMode = 'list';
+    else if (e.key === 'End') nextMode = 'map';
+
+    if (!nextMode) return;
+    e.preventDefault();
+    onViewModeChange(nextMode);
+    window.requestAnimationFrame(() => {
+      (nextMode === 'list' ? listTabRef.current : mapTabRef.current)?.focus();
+    });
+  };
 
   return (
     <header className="glass-header glass-panel">
@@ -83,25 +112,38 @@ export function Header({
         </div>
       </div>
 
-      <div className="view-segment mobile-only-toggle" role="tablist" aria-label="보기 전환">
+      <div
+        className="view-segment mobile-only-toggle"
+        role="tablist"
+        aria-label="보기 전환"
+        onKeyDown={handleTabKeyDown}
+      >
         <button
+          ref={listTabRef}
+          id="tab-list"
           type="button"
           role="tab"
           aria-selected={viewMode === 'list'}
+          aria-controls="panel-list"
+          tabIndex={viewMode === 'list' ? 0 : -1}
           className={`view-segment-btn ${viewMode === 'list' ? 'is-active' : ''}`}
           onClick={() => onViewModeChange('list')}
         >
-          <ListIcon size={15} />
+          <ListIcon size={16} />
           <span>목록 보기</span>
         </button>
         <button
+          ref={mapTabRef}
+          id="tab-map"
           type="button"
           role="tab"
           aria-selected={viewMode === 'map'}
+          aria-controls="panel-map"
+          tabIndex={viewMode === 'map' ? 0 : -1}
           className={`view-segment-btn ${viewMode === 'map' ? 'is-active' : ''}`}
           onClick={() => onViewModeChange('map')}
         >
-          <MapIcon size={15} />
+          <MapIcon size={16} />
           <span>지도 보기</span>
         </button>
       </div>
@@ -123,15 +165,20 @@ export function Header({
             className="location-reset-btn"
             onClick={onRefreshLocation}
             disabled={isLocating}
+            aria-busy={isLocating}
           >
-            <RefreshIcon size={13} />
-            <span>위치 재설정</span>
+            {isLocating ? (
+              <span className="location-spinner" aria-hidden="true" />
+            ) : (
+              <RefreshIcon size={16} />
+            )}
+            <span>{isLocating ? '찾는 중...' : '위치 재설정'}</span>
           </button>
         </div>
 
         <div className="search-glass-box">
-          <span style={{ color: 'var(--color-text-hint)', display: 'flex', alignItems: 'center' }}>
-            <SearchIcon size={19} />
+          <span className="search-icon">
+            <SearchIcon size={16} />
           </span>
           <input
             type="text"
@@ -154,6 +201,50 @@ export function Header({
           )}
         </div>
       </div>
+
+      {!searchQuery.trim() && (recentSearches.length > 0 || recommendedRegions.length > 0) && (
+        <div className="search-suggestions" aria-label="추천 검색어">
+          {recentSearches.length > 0 && (
+            <>
+              <span className="search-suggestions-label">최근 검색</span>
+              {recentSearches.map((term) => (
+                <button
+                  key={`recent-${term}`}
+                  type="button"
+                  className="glass-btn suggestion-chip"
+                  onClick={() => onSearchChange(term)}
+                >
+                  {term}
+                </button>
+              ))}
+              {onClearRecentSearches && (
+                <button
+                  type="button"
+                  className="glass-btn suggestion-chip suggestion-chip-clear"
+                  onClick={onClearRecentSearches}
+                >
+                  최근 검색 지우기
+                </button>
+              )}
+            </>
+          )}
+          {recommendedRegions.length > 0 && (
+            <>
+              <span className="search-suggestions-label">지역 추천</span>
+              {recommendedRegions.map((region) => (
+                <button
+                  key={`region-${region}`}
+                  type="button"
+                  className="glass-btn suggestion-chip"
+                  onClick={() => onSearchChange(region)}
+                >
+                  {region}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+      )}
     </header>
   );
 }

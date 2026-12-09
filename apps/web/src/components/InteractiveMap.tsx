@@ -9,6 +9,11 @@ const TILE_ATTRIBUTION =
 
 const MAX_RENDERED_MARKERS = 120;
 
+/** "움직임 줄이기" 설정 사용자는 지도 이동 애니메이션 없이 즉시 이동합니다. */
+function shouldAnimateMap(): boolean {
+  return !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
 function escapeHtml(str: string): string {
   return str
     .replace(/&/g, '&amp;')
@@ -21,15 +26,32 @@ function escapeHtml(str: string): string {
 interface InteractiveMapProps {
   hospitals: Hospital[];
   selectedHospital: Hospital | null;
+  highlightedHospitalId?: string | null;
   onSelectHospital: (hosp: Hospital) => void;
   userCoords: { lat: number; lng: number };
   focusCoords: { lat: number; lng: number };
   locationName?: string;
 }
 
+function createPinIcon(name: string, isHighlighted: boolean): L.DivIcon {
+  return L.divIcon({
+    className: 'derm-pin-wrapper',
+    html: `<div class="derm-pin ${isHighlighted ? 'derm-pin--selected' : ''}"><span class="derm-pin-label">${escapeHtml(name)}</span></div>`,
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+  });
+}
+
+interface MarkerEntry {
+  hosp: Hospital;
+  marker: L.Marker;
+  isHighlighted: boolean;
+}
+
 export function InteractiveMap({
   hospitals,
   selectedHospital,
+  highlightedHospitalId = null,
   onSelectHospital,
   userCoords,
   focusCoords,
@@ -38,6 +60,7 @@ export function InteractiveMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const markerEntriesRef = useRef<Map<string, MarkerEntry>>(new Map());
   const userMarkerRef = useRef<L.Marker | null>(null);
   const onSelectRef = useRef(onSelectHospital);
   const initialFocusRef = useRef(focusCoords);
@@ -50,6 +73,7 @@ export function InteractiveMap({
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
+    const markerEntries = markerEntriesRef.current;
 
     const map = L.map(el, {
       center: [initialFocusRef.current.lat, initialFocusRef.current.lng],
@@ -78,6 +102,7 @@ export function InteractiveMap({
       map.remove();
       mapRef.current = null;
       markersLayerRef.current = null;
+      markerEntries.clear();
       userMarkerRef.current = null;
     };
   }, []);
@@ -86,7 +111,7 @@ export function InteractiveMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    map.setView([focusCoords.lat, focusCoords.lng], map.getZoom(), { animate: true });
+    map.setView([focusCoords.lat, focusCoords.lng], map.getZoom(), { animate: shouldAnimateMap() });
   }, [focusCoords.lat, focusCoords.lng]);
 
   // 내 위치 마커 갱신
@@ -113,50 +138,66 @@ export function InteractiveMap({
     }).addTo(map);
   }, [userCoords.lat, userCoords.lng, locationName]);
 
-  // 병원 마커 레이어 갱신
+  // 병원 마커: id 기준으로 재사용하고, 사라진 것만 제거·바뀐 것만 아이콘을 교체합니다.
   useEffect(() => {
     const layer = markersLayerRef.current;
     if (!layer) return;
-
-    layer.clearLayers();
 
     const visibleHospitals = hospitals.slice(0, MAX_RENDERED_MARKERS);
     if (selectedHospital && !visibleHospitals.some((h) => h.id === selectedHospital.id)) {
       visibleHospitals.push(selectedHospital);
     }
 
+    const visibleIds = new Set<string>();
     for (const hosp of visibleHospitals) {
       if (!Number.isFinite(hosp.lat) || !Number.isFinite(hosp.lng)) continue;
+      visibleIds.add(hosp.id);
 
-      const isSelected = selectedHospital?.id === hosp.id;
-      const safeName = escapeHtml(hosp.name);
+      const isHighlighted = selectedHospital?.id === hosp.id || highlightedHospitalId === hosp.id;
+      const existing = markerEntriesRef.current.get(hosp.id);
 
-      const icon = L.divIcon({
-        className: 'derm-pin-wrapper',
-        html: `<div class="derm-pin ${isSelected ? 'derm-pin--selected' : ''}"><span class="derm-pin-label">${safeName}</span></div>`,
-        iconSize: [0, 0],
-        iconAnchor: [0, 0],
+      if (existing) {
+        const latLngChanged =
+          existing.marker.getLatLng().lat !== hosp.lat || existing.marker.getLatLng().lng !== hosp.lng;
+        if (latLngChanged) existing.marker.setLatLng([hosp.lat, hosp.lng]);
+        if (existing.isHighlighted !== isHighlighted || existing.hosp.name !== hosp.name) {
+          existing.marker.setIcon(createPinIcon(hosp.name, isHighlighted));
+          existing.marker.setZIndexOffset(isHighlighted ? 600 : 100);
+        }
+        existing.hosp = hosp;
+        existing.isHighlighted = isHighlighted;
+        continue;
+      }
+
+      const entry: MarkerEntry = {
+        hosp,
+        isHighlighted,
+        marker: L.marker([hosp.lat, hosp.lng], {
+          icon: createPinIcon(hosp.name, isHighlighted),
+          title: hosp.name,
+          zIndexOffset: isHighlighted ? 600 : 100,
+        }),
+      };
+      entry.marker.on('click', () => {
+        onSelectRef.current(entry.hosp);
       });
-
-      const marker = L.marker([hosp.lat, hosp.lng], {
-        icon,
-        title: hosp.name,
-        zIndexOffset: isSelected ? 600 : 100,
-      });
-
-      marker.on('click', () => {
-        onSelectRef.current(hosp);
-      });
-
-      marker.addTo(layer);
+      entry.marker.addTo(layer);
+      markerEntriesRef.current.set(hosp.id, entry);
     }
-  }, [hospitals, selectedHospital]);
+
+    for (const [id, entry] of markerEntriesRef.current) {
+      if (!visibleIds.has(id)) {
+        layer.removeLayer(entry.marker);
+        markerEntriesRef.current.delete(id);
+      }
+    }
+  }, [hospitals, selectedHospital, highlightedHospitalId]);
 
   // 선택된 병원 변경 시 부드럽게 이동
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !selectedHospital) return;
-    map.panTo([selectedHospital.lat, selectedHospital.lng], { animate: true });
+    map.panTo([selectedHospital.lat, selectedHospital.lng], { animate: shouldAnimateMap() });
   }, [selectedHospital]);
 
   const displayedCount = Math.min(hospitals.length, MAX_RENDERED_MARKERS);
@@ -193,9 +234,15 @@ export function InteractiveMap({
         <button
           type="button"
           className="glass-btn map-ctrl-btn is-locate"
-          onClick={() =>
-            mapRef.current?.flyTo([userCoords.lat, userCoords.lng], 14, { duration: 0.55 })
-          }
+          onClick={() => {
+            const map = mapRef.current;
+            if (!map) return;
+            if (shouldAnimateMap()) {
+              map.flyTo([userCoords.lat, userCoords.lng], 14, { duration: 0.55 });
+            } else {
+              map.setView([userCoords.lat, userCoords.lng], 14, { animate: false });
+            }
+          }}
           aria-label="내 위치로 이동"
           title="내 위치로 이동"
         >

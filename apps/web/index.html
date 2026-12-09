@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fdf8f3" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090b16" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f1f6" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#100f12" />
     <meta
       name="description"
       content="건강보험심사평가원 공공데이터를 기반으로 내 주변 피부과 전문의 의원을 위치, 반경, 지도에서 빠르고 정확하게 찾아보세요."
@@ -21,8 +21,34 @@
     <meta property="og:image" content="https://derm.yunyun.page/app-icon.png" />
     <meta property="og:locale" content="ko_KR" />
     <link id="app-favicon" rel="icon" type="image/png" href="/app-icon-light.png" />
+    <script>
+      // 첫 페인트 이전에 테마를 적용해 라이트 → 다크 플래시(FOUC)를 방지합니다.
+      // useTheme()의 STORAGE_KEY('rdf_theme') 및 판정 로직과 동일하게 유지해야 합니다.
+      (function () {
+        try {
+          var saved = window.localStorage.getItem('rdf_theme');
+          var preference = saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+          var theme =
+            preference === 'system'
+              ? window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light'
+              : preference;
+          document.documentElement.setAttribute('data-theme', theme);
+          document.documentElement.style.colorScheme = theme;
+
+          var favicon = document.getElementById('app-favicon');
+          if (favicon) {
+            favicon.href = theme === 'dark' ? '/app-icon-dark.png' : '/app-icon-light.png';
+          }
+        } catch (error) {
+          // localStorage 접근 불가(시크릿 모드 등) 시 useTheme()가 기본값으로 처리합니다.
+        }
+      })();
+    </script>
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link
       rel="stylesheet"
       href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"

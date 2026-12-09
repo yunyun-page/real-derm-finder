@@ -5,7 +5,6 @@ import {
   calculateDistance,
   normalizeHiraItems,
 } from '@real-derm-finder/shared';
-import fallbackData from '../data/fallbackHospitals.json';
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
@@ -23,17 +22,38 @@ function hydrateFallbackHospital(h: Hospital, userLat: number, userLng: number):
   };
 }
 
+// 폴백 데이터(약 500KB)는 메인 번들에 넣지 않고 공개 에셋으로 분리해 필요할 때만 불러옵니다.
+let fallbackCache: Hospital[] | null = null;
+let fallbackPromise: Promise<Hospital[]> | null = null;
+
+export function loadFallbackHospitals(): Promise<Hospital[]> {
+  if (fallbackCache) return Promise.resolve(fallbackCache);
+  if (!fallbackPromise) {
+    const url = `${import.meta.env.BASE_URL}data/fallbackHospitals.json`;
+    fallbackPromise = fetch(url)
+      .then((res) => (res.ok ? (res.json() as Promise<Hospital[]>) : []))
+      .then((data) => {
+        fallbackCache = Array.isArray(data) ? data : [];
+        return fallbackCache;
+      })
+      .catch(() => {
+        fallbackPromise = null;
+        return [] as Hospital[];
+      });
+  }
+  return fallbackPromise;
+}
+
 /**
  * 서버 장애 또는 응답 지연 시 사용할 로컬 하이브리드 폴백 데이터 조회
  */
-export function getFallbackHospitals(
+export async function getFallbackHospitals(
   lat: number,
   lng: number,
   radius = 3000
-): Hospital[] {
-  const allList: Hospital[] = (fallbackData as unknown as Hospital[]).map((h) =>
-    hydrateFallbackHospital(h, lat, lng)
-  );
+): Promise<Hospital[]> {
+  const raw = await loadFallbackHospitals();
+  const allList: Hospital[] = raw.map((h) => hydrateFallbackHospital(h, lat, lng));
 
   let nearby = allList.filter((h) => (h.distance ?? 0) <= radius);
 
@@ -46,23 +66,15 @@ export function getFallbackHospitals(
 }
 
 /**
- * 전국 피부과 전문의 전체 목록 반환 (검색 및 즐겨찾기 조회 시 사용)
- */
-export function getAllFallbackHospitals(userLat: number, userLng: number): Hospital[] {
-  return (fallbackData as unknown as Hospital[]).map((h) =>
-    hydrateFallbackHospital(h, userLat, userLng)
-  );
-}
-
-/**
  * URL 딥링크(?hospital=<id>) 등으로 특정 병원을 조회할 때 사용
  */
-export function findFallbackHospitalById(
+export async function findFallbackHospitalById(
   id: string,
   userLat: number,
   userLng: number
-): Hospital | null {
-  const match = (fallbackData as unknown as Hospital[]).find((h) => h.id === id);
+): Promise<Hospital | null> {
+  const raw = await loadFallbackHospitals();
+  const match = raw.find((h) => h.id === id);
   return match ? hydrateFallbackHospital(match, userLat, userLng) : null;
 }
 
@@ -94,8 +106,8 @@ export async function fetchNearbyDermatologists(
   const separator = API_BASE_URL.includes('?') ? '&' : '?';
   const url = `${API_BASE_URL}${separator}${queryParams.toString()}`;
 
-  const createFallbackResult = (): FetchDermatologistsResult => ({
-    hospitals: getFallbackHospitals(lat, lng, radius),
+  const createFallbackResult = async (): Promise<FetchDermatologistsResult> => ({
+    hospitals: await getFallbackHospitals(lat, lng, radius),
     updatedAt: null,
     source: 'fallback',
   });
@@ -113,11 +125,11 @@ export async function fetchNearbyDermatologists(
       payload = (await response.json()) as HospitalsApiResponse | HiraApiResponse;
     } else {
       console.warn(`[Hospital API] 서버 응답 (${response.status}) -> 내장 폴백 캐시 전환`);
-      return createFallbackResult();
+      return await createFallbackResult();
     }
   } catch (err) {
     console.warn('[Hospital API] 서버 연결 불가 -> 내장 폴백 캐시로 자동 전환:', err);
-    return createFallbackResult();
+    return await createFallbackResult();
   } finally {
     clearTimeout(timeoutId);
   }
@@ -132,7 +144,7 @@ export async function fetchNearbyDermatologists(
       };
     }
     return {
-      hospitals: getFallbackHospitals(lat, lng, radius),
+      hospitals: await getFallbackHospitals(lat, lng, radius),
       updatedAt: resolvedUpdatedAt,
       source: 'fallback',
     };
@@ -141,7 +153,7 @@ export async function fetchNearbyDermatologists(
   const rawItems = (payload as HiraApiResponse | null)?.response?.body?.items?.item;
   const normalized = normalizeHiraItems(rawItems, lat, lng);
   if (normalized.length === 0) {
-    return createFallbackResult();
+    return await createFallbackResult();
   }
 
   return {

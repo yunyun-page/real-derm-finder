@@ -2,10 +2,12 @@
   "name": "진짜 피부과 찾기 - 피부과 전문의 검색",
   "short_name": "진짜 피부과",
   "description": "건강보험심사평가원 공공데이터 기반 내 주변 피부과 전문의 의원 찾기 서비스",
+  "lang": "ko",
+  "dir": "ltr",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fdf8f3",
-  "theme_color": "#ff8d28",
+  "background_color": "#f3f1f6",
+  "theme_color": "#65527f",
   "icons": [
     {
       "src": "/icon-192.png",
