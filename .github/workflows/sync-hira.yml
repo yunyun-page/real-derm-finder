@@ -28,8 +28,39 @@ jobs:
             exit 1
           fi
 
-          curl --fail-with-body --silent --show-error --max-time 600 \
-            -X POST \
-            -H "X-Sync-Secret: ${SYNC_SECRET}" \
-            "${API_SYNC_URL}"
-          echo ""
+          max_attempts=3
+          attempt=1
+          while true; do
+            echo "Sync attempt ${attempt}/${max_attempts}"
+            set +e
+            http_code=$(curl --silent --show-error --max-time 600 \
+              -X POST \
+              -H "X-Sync-Secret: ${SYNC_SECRET}" \
+              -o /tmp/sync-response.json \
+              -w "%{http_code}" \
+              "${API_SYNC_URL}")
+            curl_exit=$?
+            set -e
+            cat /tmp/sync-response.json 2>/dev/null || true
+            echo ""
+
+            if [ "$curl_exit" -eq 0 ] && [ "$http_code" = "200" ]; then
+              echo "Sync succeeded on attempt ${attempt}"
+              exit 0
+            fi
+
+            if [ "$http_code" = "401" ] || [ "$http_code" = "503" ]; then
+              echo "::error::Sync failed with HTTP ${http_code} (configuration error); not retrying. Check that SYNC_SECRET is configured and matches on both sides."
+              exit 1
+            fi
+
+            if [ "$attempt" -ge "$max_attempts" ]; then
+              echo "::error::Sync failed after ${attempt} attempts (HTTP ${http_code}, curl exit ${curl_exit})"
+              exit 1
+            fi
+
+            delay=3600
+            echo "Sync failed (HTTP ${http_code}, curl exit ${curl_exit}); retrying in ${delay}s"
+            attempt=$((attempt + 1))
+            sleep "$delay"
+          done
