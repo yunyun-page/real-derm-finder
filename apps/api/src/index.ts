@@ -1,8 +1,6 @@
 import { calculateDistance, type HospitalsApiResponse } from '@real-derm-finder/shared';
 import { handlePreflight, jsonWithCors } from './cors';
 import {
-  fetchAllHiraDermatologists,
-  fetchNearbyFromHira,
   readCachedDermatologists,
   readSyncState,
   runScheduledSync,
@@ -107,52 +105,17 @@ async function handleGetHospitals(
     );
   }
 
-  // 2. KV 미스 시 심평원 실시간 조회 + 백그라운드 KV 동기화
-  const apiKey = env.HIRA_API_KEY?.trim();
-  if (!apiKey) {
-    const body: HospitalsApiResponse = {
-      source: 'unconfigured',
-      updatedAt: null,
-      count: 0,
-      hospitals: [],
-      error: 'HIRA_API_KEY is not configured and KV cache is empty.',
-    };
-    return jsonWithCors(body, { status: 503 }, request, env.ALLOWED_ORIGINS);
-  }
-
-  try {
-    const hospitals =
-      !wantAll && lat !== null && lng !== null
-        ? await fetchNearbyFromHira(env.HIRA_ENDPOINT, apiKey, lat, lng, radius)
-        : await fetchAllHiraDermatologists(env.HIRA_ENDPOINT, apiKey);
-
-    ctx.waitUntil(runScheduledSync(env, 'kv_miss'));
-
-    const body: HospitalsApiResponse = {
-      source: 'hira',
-      updatedAt: new Date().toISOString(),
-      count: hospitals.length,
-      hospitals,
-    };
-    return jsonWithCors(body, { status: 200 }, request, env.ALLOWED_ORIGINS);
-  } catch (err) {
-    console.error(
-      JSON.stringify({
-        message: 'live_hira_fallback_failed',
-        error: err instanceof Error ? err.message : String(err),
-      })
-    );
-    ctx.waitUntil(runScheduledSync(env, 'kv_miss'));
-
-    const body: HospitalsApiResponse = {
-      source: 'unconfigured',
-      updatedAt: null,
-      count: 0,
-      hospitals: [],
-      error: 'HIRA upstream temporarily unavailable; automatic retry scheduled.',
-    };
-    return jsonWithCors(body, { status: 503 }, request, env.ALLOWED_ORIGINS);
-  }
+  // 2. KV 미스 시: 실시간 조회 없이 즉시 503을 반환하고 백그라운드 동기화로 캐시를 채운다.
+  // 웹 클라이언트는 4초 타임아웃 후 내장 폴백 스냅샷으로 전환하므로 긴 실시간 조회는 닿지 않는다.
+  ctx.waitUntil(runScheduledSync(env, 'kv_miss'));
+  const body: HospitalsApiResponse = {
+    source: 'unconfigured',
+    updatedAt: null,
+    count: 0,
+    hospitals: [],
+    error: 'Hospital cache is empty; background sync scheduled.',
+  };
+  return jsonWithCors(body, { status: 503 }, request, env.ALLOWED_ORIGINS);
 }
 
 async function handleSync(request: Request, env: Env): Promise<Response> {

@@ -14,7 +14,6 @@ const MAX_RETRIES_PER_CYCLE = 6;
 const RETRY_COOLDOWN_MS = 12 * 60 * 60 * 1000;
 const PAGE_SIZE = 500;
 const MAX_PAGES = 10;
-const INTERACTIVE_FETCH_TIMEOUT_MS = 10000;
 const SYNC_FETCH_TIMEOUT_MS = 60000;
 
 export interface CachedDermatologistsPayload {
@@ -93,29 +92,6 @@ async function fetchHiraJson(url: string, timeoutMs: number): Promise<HiraApiRes
   } finally {
     clearTimeout(timerId);
   }
-}
-
-export async function fetchNearbyFromHira(
-  endpoint: string,
-  apiKey: string,
-  lat: number,
-  lng: number,
-  radius: number
-): Promise<Hospital[]> {
-  const params = new URLSearchParams({
-    clCd: '31',
-    dgsbjtCd: '14',
-    yadmNm: '피부과의원',
-    xPos: String(lng),
-    yPos: String(lat),
-    radius: String(radius),
-    numOfRows: '1000',
-    _type: 'json',
-  });
-
-  const url = `${endpoint}?ServiceKey=${encodeServiceKey(apiKey)}&${params.toString()}`;
-  const data = await fetchHiraJson(url, INTERACTIVE_FETCH_TIMEOUT_MS);
-  return normalizeHiraItems(data.response?.body?.items?.item, lat, lng);
 }
 
 function isTransientHiraError(err: unknown): boolean {
