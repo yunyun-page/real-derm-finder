@@ -57,9 +57,42 @@
 .brand-group {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
   flex: 1;
+}
+
+/* 이중 로고: 윤윤 허브 (현재 서비스보다 작고 은은하게) */
+.hub-logo-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 6px;
+  opacity: 0.78;
+  text-decoration: none;
+  transition: opacity 0.15s ease;
+}
+
+.hub-logo-link:hover,
+.hub-logo-link:focus-visible {
+  opacity: 1;
+}
+
+.hub-logo-img {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: block;
+}
+
+.hub-logo-separator {
+  flex-shrink: 0;
+  color: var(--color-text-strong);
+  font-size: 13px;
+  line-height: 1;
+  opacity: 0.28;
+  user-select: none;
 }
 
 .brand-text {
@@ -1447,6 +1480,19 @@
   .header-top-row {
     flex-wrap: wrap;
   }
+
+  /* 좁은 폭에서 이중 로고 + 타이틀이 한 줄에 들어가도록 축소합니다. */
+  .brand-mark {
+    width: 44px;
+    height: 44px;
+  }
+
+  .brand-title {
+    font-size: 20px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 @media (min-width: 768px) {
@@ -1549,6 +1595,10 @@
 
   .hospital-name-btn:hover {
     color: inherit;
+  }
+
+  .hub-logo-link:hover {
+    opacity: 0.78;
   }
 
   .skeleton-card:hover {

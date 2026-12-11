@@ -87,6 +87,18 @@ export function Header({
     <header className="glass-header glass-panel">
       <div className="header-top-row">
         <div className="brand-group">
+          <a href="https://yunyun.page" aria-label="윤윤 서비스 허브로 이동" className="hub-logo-link">
+            <img
+              src={isDark ? 'https://yunyun.page/logo-mark.svg' : 'https://yunyun.page/favicon.svg'}
+              alt=""
+              width={22}
+              height={22}
+              className="hub-logo-img"
+            />
+          </a>
+          <span className="hub-logo-separator" aria-hidden="true">
+            /
+          </span>
           <div className="brand-mark">
             <img
               src={isDark ? '/app-icon-dark.png' : '/app-icon-light.png'}
