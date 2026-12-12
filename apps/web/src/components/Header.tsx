@@ -87,28 +87,35 @@ export function Header({
     <header className="glass-header glass-panel">
       <div className="header-top-row">
         <div className="brand-group">
-          <a href="https://yunyun.page" aria-label="윤윤 서비스 허브로 이동" className="hub-logo-link">
+          <a
+            href="https://yunyun.page"
+            aria-label="윤윤 서비스 허브로 이동"
+            className="hub-logo-link"
+            draggable={false}
+          >
             <img
               src={isDark ? 'https://yunyun.page/logo-mark.svg' : 'https://yunyun.page/favicon.svg'}
               alt=""
-              width={22}
-              height={22}
+              width={32}
+              height={32}
               className="hub-logo-img"
+              draggable={false}
             />
           </a>
-          <span className="hub-logo-separator" aria-hidden="true">
-            /
-          </span>
-          <div className="brand-mark">
-            <img
-              src={isDark ? '/app-icon-dark.png' : '/app-icon-light.png'}
-              alt="진짜 피부과 찾기 로고"
-              className="brand-mark-img"
-            />
-          </div>
-          <div className="brand-text">
-            <h1 className="brand-title">진짜 피부과 찾기</h1>
-          </div>
+          <span className="hub-logo-separator" aria-hidden="true" />
+          <h1 className="brand-heading">
+            <a href="/" className="brand-link" draggable={false}>
+              <img
+                src={isDark ? '/app-icon-dark.png' : '/app-icon-light.png'}
+                alt=""
+                width={32}
+                height={32}
+                className="brand-mark-img"
+                draggable={false}
+              />
+              <span className="brand-title">진짜 피부과 찾기</span>
+            </a>
+          </h1>
         </div>
 
         <div className="header-actions">
