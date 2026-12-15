@@ -6,7 +6,8 @@ on:
     - cron: '0 19 * * *'
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 concurrency:
   group: sync-hira
@@ -14,52 +15,51 @@ concurrency:
 
 jobs:
   sync:
-    name: Trigger HIRA KV Sync
+    name: Fetch HIRA data and write to KV
     runs-on: ubuntu-latest
 
     steps:
-      - name: Call /api/sync endpoint
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch HIRA dermatologists and bulk-put to KV
         env:
-          SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
-          API_SYNC_URL: ${{ vars.API_SYNC_URL || 'https://derm.yunyun.page/api/sync' }}
+          HIRA_API_KEY: ${{ secrets.HIRA_API }}
+          HIRA_ENDPOINT: ${{ secrets.HIRA_ENDPOINT }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          if [ -z "$SYNC_SECRET" ]; then
-            echo "::error::SYNC_SECRET is not configured in GitHub Secrets. Register the secret matching real-derm-finder Worker's SYNC_SECRET."
+          if [ -z "$HIRA_API_KEY" ] || [ -z "$HIRA_ENDPOINT" ]; then
+            echo "::error::secrets.HIRA_API and secrets.HIRA_ENDPOINT must be set"
             exit 1
           fi
 
           max_attempts=3
           attempt=1
           while true; do
-            echo "Sync attempt ${attempt}/${max_attempts}"
             set +e
-            http_code=$(curl --silent --show-error --max-time 600 \
-              -X POST \
-              -H "X-Sync-Secret: ${SYNC_SECRET}" \
-              -o /tmp/sync-response.json \
-              -w "%{http_code}" \
-              "${API_SYNC_URL}")
-            curl_exit=$?
+            node --experimental-strip-types scripts/sync-hira.mjs
+            exit_code=$?
             set -e
-            python3 -c 'import json; d=json.load(open("/tmp/sync-response.json")); print({"status": d.get("status"), "count": d.get("count")}) if d.get("status") else print("Sync response body suppressed")' 2>/dev/null || echo "Sync response body suppressed (HTTP ${http_code})"
-
-            if [ "$curl_exit" -eq 0 ] && [ "$http_code" = "200" ]; then
+            if [ "$exit_code" -eq 0 ]; then
               echo "Sync succeeded on attempt ${attempt}"
               exit 0
             fi
-
-            if [ "$http_code" = "401" ] || [ "$http_code" = "503" ]; then
-              echo "::error::Sync failed with HTTP ${http_code} (configuration error); not retrying. Check that SYNC_SECRET is configured and matches on both sides."
-              exit 1
-            fi
-
             if [ "$attempt" -ge "$max_attempts" ]; then
-              echo "::error::Sync failed after ${attempt} attempts (HTTP ${http_code}, curl exit ${curl_exit})"
+              echo "::error::Sync failed after ${max_attempts} attempts"
               exit 1
             fi
-
             delay=3600
-            echo "Sync failed (HTTP ${http_code}, curl exit ${curl_exit}); retrying in ${delay}s"
+            echo "Sync failed (exit ${exit_code}); retrying in ${delay}s"
             attempt=$((attempt + 1))
             sleep "$delay"
           done

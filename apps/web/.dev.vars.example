@@ -1,14 +1,7 @@
-# 로컬 개발용 런타임 값/시크릿 (이 파일을 .dev.vars 로 복사하여 사용하세요)
+# 로컬 개발용 Worker 런타임 변수 (이 파일을 .dev.vars 로 복사하여 사용하세요)
 # 프로덕션에서는 GitHub Secrets에서 배포 시 주입됩니다.
-
-# 공공데이터포털 건강보험심사평가원 병원정보서비스 인증키
-HIRA_API_KEY=
-
-# 수동 동기화(POST /api/sync) 보호용 시크릿 토큰
-SYNC_SECRET=
-
-# 심평원 병원정보서비스 엔드포인트
-HIRA_ENDPOINT=https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList
+# HIRA 동기화는 GitHub Actions 러너(scripts/sync-hira.mjs)에서 수행하므로
+# Worker에는 HIRA_API_KEY/HIRA_ENDPOINT/SYNC_SECRET이 없습니다.
 
 # CORS 허용 오리진 (쉼표 구분)
 ALLOWED_ORIGINS=https://derm.yunyun.page,http://localhost:5173

@@ -26,8 +26,8 @@ real-derm-finder/
 1. **통합 Worker (`real-derm-finder`)**
    - `@cloudflare/vite-plugin` + Workers Static Assets (`not_found_handling: "single-page-application"`)
    - [worker/index.ts](apps/web/worker/index.ts)가 `/api/*` 요청을 같은 Worker 안의 API 핸들러([worker/api/index.ts](apps/web/worker/api/index.ts))에 직접 위임하고, 나머지는 `ASSETS`에서 서빙합니다. 보안 헤더는 게이트웨이에서 일괄 적용합니다.
-   - **Workers KV (`SKIN_KV`)** 캐싱 및 **GitHub Actions 스케줄(`.github/workflows/sync-hira.yml`, 매일 04:00 KST)** 전국 데이터 자동 갱신 (`POST /api/sync`)
-   - 런타임 값/시크릿(`ALLOWED_ORIGINS`, `HIRA_ENDPOINT`, `SYNC_SECRET`, `HIRA_API_KEY`)은 **GitHub Secrets가 원본**이며, 배포 워크플로가 매 배포 시 Worker에 주입합니다.
+   - **Workers KV (`SKIN_KV`)** 캐싱. 데이터 동기화는 Worker가 아니라 **GitHub Actions 러너**에서 수행합니다(`scripts/sync-hira.mjs`가 매일 04:00 KST에 HIRA에서 수집해 KV에 직접 bulk put).
+   - Worker 런타임 변수는 `ALLOWED_ORIGINS`뿐이며 **GitHub Secrets가 원본**으로 배포 시 주입합니다. `HIRA_ENDPOINT`/`HIRA_API`는 동기화 워크플로 전용이고 Worker 시크릿은 없습니다.
    - Workers Logs + Traces 활성화 (`observability.enabled: true`)
    - 로컬 개발 또는 API 미설정(`503`) 상태에서도 `apps/web/public/data/fallbackHospitals.json`(1,000건)으로 자동 폴백 동작
 3. **UI & 기능**
@@ -46,9 +46,9 @@ npm install
 # 2. Cloudflare Worker 바인딩 타입 생성
 npm run cf:types
 
-# 3. (선택) Worker 로컬 시크릿 설정
+# 3. (선택) Worker 로컬 런타임 변수 설정
 cp apps/web/.dev.vars.example apps/web/.dev.vars
-# HIRA_API_KEY, SYNC_SECRET 값 입력
+# ALLOWED_ORIGINS 확인 (동기화 스크립트 로컬 실행 시에는 HIRA_API_KEY/HIRA_ENDPOINT를 셸 환경변수로 지정)
 
 # 4. 로컬 개발 서버 실행 (Vite + Cloudflare plugin 단일 Worker 구동)
 npm run dev
@@ -68,11 +68,12 @@ npm run deploy:dry-run # Worker 배포 패키징 드라이런
 ## Cloudflare 배포 (GitHub Actions)
 
 `main` 브랜치 푸시 시 `.github/workflows/deploy.yml`이 린트·타입체크·빌드 후 단일 Worker(`real-derm-finder`)로 자동 배포합니다.
-정기 동기화는 `.github/workflows/sync-hira.yml`이 매일 04:00 KST(`0 19 * * *`)에 `/api/sync`를 호출하여 수행합니다.
+정기 동기화는 `.github/workflows/sync-hira.yml`이 매일 04:00 KST(`0 19 * * *`)에 러너에서 `scripts/sync-hira.mjs`를 실행해 KV에 직접 bulk put 합니다.
 
 1. **GitHub Secrets 등록 (원본)**
-   - `ALLOWED_ORIGINS`, `HIRA_ENDPOINT`, `SYNC_SECRET`, `HIRA_API` (= Worker의 `HIRA_API_KEY`), `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
-   - 배포 시 `wrangler deploy --var`로 변수를, `wrangler secret put`으로 시크릿을 주입합니다.
+   - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`: 배포/KV 쓰기 인증
+   - `ALLOWED_ORIGINS`: 배포 시 `wrangler deploy --var`로 Worker에 주입
+   - `HIRA_API`, `HIRA_ENDPOINT`: 동기화 워크플로 전용 (Worker에는 없음)
 2. **수동 로컬 배포 (필요 시)**
    ```bash
    npm run deploy

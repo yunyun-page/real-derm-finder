@@ -15,12 +15,12 @@ function withSecurityHeaders(response: Response): Response {
 }
 
 export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
     try {
       if (url.pathname.startsWith('/api/')) {
-        return withSecurityHeaders(await apiWorker.fetch(request, env, ctx));
+        return withSecurityHeaders(await apiWorker.fetch(request, env));
       }
 
       return withSecurityHeaders(await env.ASSETS.fetch(request));

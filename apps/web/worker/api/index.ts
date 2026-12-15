@@ -1,32 +1,6 @@
 import { calculateDistance, type HospitalsApiResponse } from '@real-derm-finder/shared';
 import { handlePreflight, jsonWithCors } from './cors';
-import {
-  readCachedDermatologists,
-  readSyncState,
-  runScheduledSync,
-  syncHiraToKv,
-  writeSyncState,
-} from './hiraClient';
-
-async function verifySecret(provided: string, expected: string): Promise<boolean> {
-  const encoder = new TextEncoder();
-  const [providedHash, expectedHash] = await Promise.all([
-    crypto.subtle.digest('SHA-256', encoder.encode(provided)),
-    crypto.subtle.digest('SHA-256', encoder.encode(expected)),
-  ]);
-  return crypto.subtle.timingSafeEqual(providedHash, expectedHash);
-}
-
-function extractSyncToken(request: Request): string {
-  const headerToken = request.headers.get('X-Sync-Secret');
-  if (headerToken) return headerToken.trim();
-
-  const auth = request.headers.get('Authorization');
-  if (auth && auth.toLowerCase().startsWith('bearer ')) {
-    return auth.slice(7).trim();
-  }
-  return '';
-}
+import { readCachedDermatologists, readSyncState } from './hiraClient';
 
 function parseOptionalNumber(value: string | null): number | null {
   if (value === null || value.trim() === '') return null;
@@ -58,11 +32,7 @@ async function handleHealth(request: Request, env: Env): Promise<Response> {
   );
 }
 
-async function handleGetHospitals(
-  request: Request,
-  env: Env,
-  ctx: ExecutionContext
-): Promise<Response> {
+async function handleGetHospitals(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const wantAll = url.searchParams.get('all') === 'true';
   const lat = parseOptionalNumber(url.searchParams.get('lat') ?? url.searchParams.get('yPos'));
@@ -103,78 +73,20 @@ async function handleGetHospitals(
     );
   }
 
-  // 2. KV 미스 시: 실시간 조회 없이 즉시 503을 반환하고 백그라운드 동기화로 캐시를 채운다.
-  // 웹 클라이언트는 4초 타임아웃 후 내장 폴백 스냅샷으로 전환하므로 긴 실시간 조회는 닿지 않는다.
-  ctx.waitUntil(runScheduledSync(env, 'kv_miss'));
+  // 2. KV 미스 시: 즉시 503을 반환한다. 캐시는 GitHub Actions 동기화가 채운다.
+  // 웹 클라이언트는 4초 타임아웃 후 내장 폴백 스냅샷으로 전환한다.
   const body: HospitalsApiResponse = {
     source: 'unconfigured',
     updatedAt: null,
     count: 0,
     hospitals: [],
-    error: 'Hospital cache is empty; background sync scheduled.',
+    error: 'Hospital cache is empty.',
   };
   return jsonWithCors(body, { status: 503 }, request, env.ALLOWED_ORIGINS);
 }
 
-async function handleSync(request: Request, env: Env): Promise<Response> {
-  const expectedSecret = env.SYNC_SECRET?.trim();
-  if (!expectedSecret) {
-    return jsonWithCors(
-      { error: 'SYNC_SECRET is not configured on this Worker' },
-      { status: 503 },
-      request,
-      env.ALLOWED_ORIGINS
-    );
-  }
-
-  const provided = extractSyncToken(request);
-  if (!provided || !(await verifySecret(provided, expectedSecret))) {
-    return jsonWithCors({ error: 'Unauthorized' }, { status: 401 }, request, env.ALLOWED_ORIGINS);
-  }
-
-  try {
-    const payload = await syncHiraToKv(env);
-    return jsonWithCors(
-      {
-        status: 'synced',
-        count: payload.hospitals.length,
-        updatedAt: payload.updatedAt,
-      },
-      { status: 200 },
-      request,
-      env.ALLOWED_ORIGINS
-    );
-  } catch (err) {
-    const errorMessage = err instanceof Error ? err.message : String(err);
-    const now = Date.now();
-    const [cached, state] = await Promise.all([
-      readCachedDermatologists(env.SKIN_KV),
-      readSyncState(env.SKIN_KV),
-    ]);
-    await writeSyncState(env.SKIN_KV, {
-      lastSuccessAt: state?.lastSuccessAt ?? cached?.updatedAt ?? null,
-      lastAttemptAt: new Date(now).toISOString(),
-      retryAfter: new Date(now + 2 * 60 * 60 * 1000).toISOString(),
-      retryCount: (state?.retryCount ?? 0) + 1,
-      lastError: errorMessage,
-    });
-    console.error(
-      JSON.stringify({
-        message: 'sync_endpoint_failed',
-        error: errorMessage,
-      })
-    );
-    return jsonWithCors(
-      { error: 'HIRA sync failed' },
-      { status: 502 },
-      request,
-      env.ALLOWED_ORIGINS
-    );
-  }
-}
-
 export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === 'OPTIONS') {
       return handlePreflight(request, env.ALLOWED_ORIGINS);
     }
@@ -196,11 +108,7 @@ export default {
       }
 
       if (request.method === 'GET' && (path === '/api/hospitals' || path === '/')) {
-        return await handleGetHospitals(request, env, ctx);
-      }
-
-      if (request.method === 'POST' && (path === '/api/sync' || path === '/sync')) {
-        return await handleSync(request, env);
+        return await handleGetHospitals(request, env);
       }
 
       return jsonWithCors({ error: 'Not found' }, { status: 404 }, request, env.ALLOWED_ORIGINS);
