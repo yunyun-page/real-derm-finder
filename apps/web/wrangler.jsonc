@@ -10,10 +10,6 @@
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
   },
-  "vars": {
-    "HIRA_ENDPOINT": "https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList",
-    "ALLOWED_ORIGINS": "https://derm.yunyun.page,https://real-derm-finder.qqeew1234.workers.dev"
-  },
   "kv_namespaces": [
     {
       "binding": "SKIN_KV",

@@ -253,7 +253,12 @@ export async function syncHiraToKv(env: Env): Promise<CachedDermatologistsPayloa
     throw new Error('HIRA_API_KEY secret is not configured');
   }
 
-  const hospitals = await fetchAllHiraDermatologists(env.HIRA_ENDPOINT, apiKey);
+  const endpoint = env.HIRA_ENDPOINT?.trim();
+  if (!endpoint) {
+    throw new Error('HIRA_ENDPOINT is not configured');
+  }
+
+  const hospitals = await fetchAllHiraDermatologists(endpoint, apiKey);
   if (hospitals.length === 0) {
     throw new Error('HIRA returned 0 dermatologists during sync');
   }

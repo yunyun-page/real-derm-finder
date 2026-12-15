@@ -43,7 +43,35 @@ jobs:
         run: npm run build
 
       - name: Deploy Worker
-        run: npm run deploy:web
+        working-directory: apps/web
         env:
+          ALLOWED_ORIGINS: ${{ secrets.ALLOWED_ORIGINS }}
+          HIRA_ENDPOINT: ${{ secrets.HIRA_ENDPOINT }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$ALLOWED_ORIGINS" ] || [ -z "$HIRA_ENDPOINT" ]; then
+            echo "::error::secrets.ALLOWED_ORIGINS and secrets.HIRA_ENDPOINT must be set"
+            exit 1
+          fi
+          npm run build
+          npx wrangler deploy --var ALLOWED_ORIGINS:"$ALLOWED_ORIGINS" --var HIRA_ENDPOINT:"$HIRA_ENDPOINT"
+
+      - name: Sync Worker secrets from GitHub Secrets
+        env:
+          SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
+          HIRA_API_KEY: ${{ secrets.HIRA_API }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$SYNC_SECRET" ]; then
+            echo "::error::secrets.SYNC_SECRET is empty"
+            exit 1
+          fi
+          printf '%s\n' "$SYNC_SECRET" | npx wrangler secret put SYNC_SECRET --config apps/web/wrangler.jsonc
+          if [ -n "$HIRA_API_KEY" ]; then
+            printf '%s\n' "$HIRA_API_KEY" | npx wrangler secret put HIRA_API_KEY --config apps/web/wrangler.jsonc
+          else
+            echo "::warning::secrets.HIRA_API is empty - HIRA_API_KEY not updated"
+          fi
+          npx wrangler secret list --config apps/web/wrangler.jsonc

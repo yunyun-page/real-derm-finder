@@ -27,7 +27,7 @@ real-derm-finder/
    - `@cloudflare/vite-plugin` + Workers Static Assets (`not_found_handling: "single-page-application"`)
    - [worker/index.ts](apps/web/worker/index.ts)가 `/api/*` 요청을 같은 Worker 안의 API 핸들러([worker/api/index.ts](apps/web/worker/api/index.ts))에 직접 위임하고, 나머지는 `ASSETS`에서 서빙합니다. 보안 헤더는 게이트웨이에서 일괄 적용합니다.
    - **Workers KV (`SKIN_KV`)** 캐싱 및 **GitHub Actions 스케줄(`.github/workflows/sync-hira.yml`, 매일 04:00 KST)** 전국 데이터 자동 갱신 (`POST /api/sync`)
-   - `HIRA_API_KEY` 및 `SYNC_SECRET` 시크릿은 이 Worker에 보관합니다.
+   - 런타임 값/시크릿(`ALLOWED_ORIGINS`, `HIRA_ENDPOINT`, `SYNC_SECRET`, `HIRA_API_KEY`)은 **GitHub Secrets가 원본**이며, 배포 워크플로가 매 배포 시 Worker에 주입합니다.
    - Workers Logs + Traces 활성화 (`observability.enabled: true`)
    - 로컬 개발 또는 API 미설정(`503`) 상태에서도 `apps/web/public/data/fallbackHospitals.json`(1,000건)으로 자동 폴백 동작
 3. **UI & 기능**
@@ -58,7 +58,7 @@ npm run dev
 
 ```bash
 npm run lint           # Oxlint 전체 검사
-npm run typecheck      # shared + api + web TypeScript 검사
+npm run typecheck      # shared + web TypeScript 검사
 npm run build          # Frontend + Worker 번들 빌드
 npm run deploy:dry-run # Worker 배포 패키징 드라이런
 ```
@@ -70,16 +70,14 @@ npm run deploy:dry-run # Worker 배포 패키징 드라이런
 `main` 브랜치 푸시 시 `.github/workflows/deploy.yml`이 린트·타입체크·빌드 후 단일 Worker(`real-derm-finder`)로 자동 배포합니다.
 정기 동기화는 `.github/workflows/sync-hira.yml`이 매일 04:00 KST(`0 19 * * *`)에 `/api/sync`를 호출하여 수행합니다.
 
-1. **Worker 시크릿 등록 (최초 1회)**
-   ```bash
-   npx wrangler secret put HIRA_API_KEY --config apps/web/wrangler.jsonc
-   npx wrangler secret put SYNC_SECRET --config apps/web/wrangler.jsonc
-   ```
+1. **GitHub Secrets 등록 (원본)**
+   - `ALLOWED_ORIGINS`, `HIRA_ENDPOINT`, `SYNC_SECRET`, `HIRA_API` (= Worker의 `HIRA_API_KEY`), `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
+   - 배포 시 `wrangler deploy --var`로 변수를, `wrangler secret put`으로 시크릿을 주입합니다.
 2. **수동 로컬 배포 (필요 시)**
    ```bash
    npm run deploy
    ```
-   (`SKIN_KV`는 기존 네임스페이스를 그대로 바인딩합니다. 커스텀 도메인 `derm.yunyun.page`는 Worker 도메인으로 연결합니다.)
+   (수동 배포 시에는 `wrangler.jsonc`에 런타임 변수가 없으므로 `--var`를 직접 지정해야 합니다. `SKIN_KV`는 기존 네임스페이스를 그대로 바인딩하고, 커스텀 도메인 `derm.yunyun.page`는 Worker 도메인으로 연결합니다.)
 
 ---
 
