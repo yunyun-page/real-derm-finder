@@ -28,7 +28,10 @@ export function HospitalCard({
             피부과 전문의 <strong>{hospital.specialistCount}명</strong>
           </span>
           {hospital.distance !== undefined && (
-            <span className="distance-badge">내 위치에서 {formatDistance(hospital.distance)}</span>
+            <span className="distance-badge">
+              <span className="distance-full">내 위치에서 {formatDistance(hospital.distance)}</span>
+              <span className="distance-short">{formatDistance(hospital.distance)}</span>
+            </span>
           )}
         </div>
 

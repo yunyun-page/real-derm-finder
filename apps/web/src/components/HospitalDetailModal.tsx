@@ -1,7 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { type Hospital, sanitizePhoneForTel } from '@real-derm-finder/shared';
 import { formatDistance } from '../utils/location';
-import { CloseIcon, CopyIcon, HeartIcon, PhoneIcon, ShareIcon } from './icons';
+import {
+  CloseIcon,
+  CopyIcon,
+  HeartIcon,
+  MapIcon,
+  NavigationIcon,
+  PhoneIcon,
+  ShareIcon,
+  ShieldCheckIcon,
+} from './icons';
 
 interface HospitalDetailModalProps {
   hospital: Hospital | null;
@@ -101,14 +110,18 @@ export function HospitalDetailModal({
         className="modal-sheet glass-panel-strong"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="modal-drag-handle" aria-hidden="true" />
         <div className="modal-header">
           <div className="modal-header-text">
             <div className="modal-badge-row">
               <span className="specialist-badge">
-                피부과 전문의 <strong className="modal-badge-count">{hospital.specialistCount}명</strong> 상주
+                피부과 전문의 <strong className="modal-badge-count">{hospital.specialistCount}명</strong>
               </span>
               {hospital.distance !== undefined && (
-                <span className="distance-badge">현재 위치에서 {formatDistance(hospital.distance)}</span>
+                <span className="distance-badge">
+                  <span className="distance-full">내 위치에서 {formatDistance(hospital.distance)}</span>
+                  <span className="distance-short">{formatDistance(hospital.distance)}</span>
+                </span>
               )}
             </div>
 
@@ -152,10 +165,17 @@ export function HospitalDetailModal({
           </div>
         </div>
 
+        <div className="modal-body">
         <div className="modal-cert-banner">
-          <div className="modal-cert-title">심평원 공인 피부과 전문의 기관</div>
-          <div className="modal-cert-body">
-            비전문의 진료 기관과 달리 건강보험심사평가원에 정식 등록된 피부과 전문의가 상주하는 의료기관입니다.
+          <span className="modal-cert-icon" aria-hidden="true">
+            <ShieldCheckIcon size={20} />
+          </span>
+          <div className="modal-cert-text">
+            <div className="modal-cert-title">심평원 공인 피부과 전문의 기관</div>
+            <div className="modal-cert-body">
+              <span className="cert-body-desktop">건강보험심사평가원 공식 등록 데이터 기준</span>
+              <span className="cert-body-mobile">건강보험심사평가원 공식 등록 데이터</span>
+            </div>
           </div>
         </div>
 
@@ -220,7 +240,8 @@ export function HospitalDetailModal({
               rel="noopener noreferrer"
               className="glass-btn btn-kakao"
             >
-              카카오맵 길찾기
+              <NavigationIcon size={18} />
+              <span>카카오맵 길찾기</span>
             </a>
 
             <a
@@ -229,7 +250,8 @@ export function HospitalDetailModal({
               rel="noopener noreferrer"
               className="glass-btn btn-naver"
             >
-              네이버지도 길찾기
+              <MapIcon size={18} />
+              <span>네이버지도 길찾기</span>
             </a>
           </div>
 
@@ -240,7 +262,14 @@ export function HospitalDetailModal({
         </div>
 
         <div className="modal-disclaimer">
-          진료시간·접수마감 및 세부 급여 항목은 병원 사정에 따라 상이하므로 내원 전 유선으로 확인해 주세요.
+          <span className="disclaimer-desktop">
+            본 정보는 건강보험심사평가원 공공데이터를 기반으로 제공되며, 실제 진료 시간 및 휴진 여부는 방문 전 병원에
+            직접 확인하시기 바랍니다.
+          </span>
+          <span className="disclaimer-mobile">
+            건강보험심사평가원 공공데이터 기준이며, 진료 시간은 방문 전 병원에 확인해 주세요.
+          </span>
+        </div>
         </div>
       </div>
     </div>

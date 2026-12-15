@@ -1,6 +1,6 @@
 # 진짜 피부과 찾기 (`real-derm-finder`)
 
-> **건강보험심사평가원(HIRA) 공공데이터 기반 풀스택 Cloudflare Workers 모노레포 (Glass UI)**
+> **건강보험심사평가원(HIRA) 공공데이터 기반 풀스택 Cloudflare Workers 모노레포 (Clean Skin Teal UI)**
 
 비전문의 시술 중심 의원과 구별하여, 피부 질환을 전문적으로 수련받은 **피부과 전문의 의원**을 내 주변 위치·전국 통합 검색·인터랙티브 지도에서 빠르고 정확하게 찾아주는 서비스입니다.  
 프론트엔드(`apps/web`)와 백엔드(`apps/api`) 모두 **Cloudflare Workers**에 배포되며, npm workspaces 모노레포로 구성되어 있습니다.
@@ -33,7 +33,7 @@ real-derm-finder/
    - Workers Logs + Traces 활성화 (`observability.enabled: true`)
    - 로컬 개발 또는 API 미설정(`503`) 상태에서도 `apps/web/public/data/fallbackHospitals.json`(1,000건)으로 자동 폴백 동작
 3. **UI & 기능**
-   - 라이트/다크 Glass UI 테마(`apps/web/src/styles/tokens.css` 기준: 라벤더 `#65527f` · 오렌지 보조색 `#FF8D28`)
+   - 라이트/다크 Clean Skin Teal 테마(`apps/web/src/styles/tokens.css` 기준: 딥 틸 `#005154` / 다크 아쿠아 민트 `#87D3D6`, 배경 `#F7FAF9` / `#101414`)
    - 데스크톱 2컬럼 스플릿(목록 + Sticky 지도) & 모바일 목록/지도 세그먼트 전환
    - Leaflet + OpenStreetMap 지도, 반경(`3km`/`5km`/`10km`/직접 입력), 정렬, 관심 병원 저장, 주소 복사, `?hospital=<id>` 링크 공유
 

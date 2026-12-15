@@ -12,7 +12,7 @@ import { useTheme } from './hooks/useTheme';
 import { useBookmarks } from './hooks/useBookmarks';
 import { useToast } from './hooks/useToast';
 import { calculateDistance, formatDistance, reverseGeocode, getRegionCoords } from './utils/location';
-import { PhoneIcon } from './components/icons';
+import { HeartIcon, PhoneIcon } from './components/icons';
 import {
   type FetchDermatologistsResult,
   fetchNearbyDermatologists,
@@ -33,7 +33,7 @@ const FALLBACK_SNAPSHOT_DATE = '2026.11.03';
 
 const RECENT_SEARCH_KEY = 'rdf_recent_searches';
 const MAX_RECENT_SEARCHES = 5;
-const RECOMMENDED_REGIONS = ['강남', '서초', '분당', '파주', '송파', '마포'];
+const RECOMMENDED_REGIONS = ['서울 중구', '강남', '서초', '분당', '파주', '송파', '마포'];
 
 function loadRecentSearches(): string[] {
   try {
@@ -122,7 +122,7 @@ function getInitialDeepLinkHospitalId(): string | null {
 }
 
 export function App() {
-  const { isDark, themePreference, setThemePreference } = useTheme();
+  const { themePreference, setThemePreference } = useTheme();
   const { bookmarkedIds, isBookmarked, toggleBookmark, bookmarkCount } = useBookmarks();
   const { toastMessage, toastAction, toastKey, showToast, handleToastAction } = useToast();
   const scrollProgressRef = useRef<HTMLDivElement>(null);
@@ -766,7 +766,6 @@ export function App() {
             onViewModeChange={handleViewModeChange}
             themePreference={themePreference}
             onThemePreferenceChange={setThemePreference}
-            isDark={isDark}
           />
 
           <main className={`workspace-grid is-view-${viewMode}`}>
@@ -839,15 +838,36 @@ export function App() {
                   </div>
                   {selectedHospital && (
                     <div className="glass-panel-strong mobile-map-sheet" aria-live="polite">
+                      <div className="mobile-map-sheet-handle" aria-hidden="true" />
+                      <div className="mobile-map-sheet-top">
+                        <div className="mobile-map-sheet-badges">
+                          <span className="specialist-badge">
+                            피부과 전문의 <strong>{selectedHospital.specialistCount}명</strong>
+                          </span>
+                          {selectedHospital.distance !== undefined && (
+                            <span className="distance-badge">
+                              내 위치에서 {formatDistance(selectedHospital.distance)}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          className={`bookmark-icon-btn mobile-map-sheet-bookmark ${isBookmarked(selectedHospital.id) ? 'is-saved' : ''}`}
+                          onClick={() => handleToggleBookmark(selectedHospital)}
+                          aria-label={
+                            isBookmarked(selectedHospital.id)
+                              ? `${selectedHospital.name} 저장 해제`
+                              : `${selectedHospital.name} 저장`
+                          }
+                        >
+                          <HeartIcon size={18} filled={isBookmarked(selectedHospital.id)} />
+                        </button>
+                      </div>
                       <div className="mobile-map-sheet-info">
-                        <span className="specialist-badge">
-                          피부과 전문의 {selectedHospital.specialistCount}명
-                        </span>
                         <h3 className="mobile-map-sheet-name">{selectedHospital.name}</h3>
                         <p className="mobile-map-sheet-address">
                           {selectedHospital.address}
-                          {selectedHospital.distance !== undefined &&
-                            ` · ${formatDistance(selectedHospital.distance)}`}
+                          {selectedHospital.stationInfo ? ` · ${selectedHospital.stationInfo}` : ''}
                         </p>
                       </div>
                       <div className="mobile-map-sheet-actions">
@@ -857,14 +877,14 @@ export function App() {
                           aria-label={`${selectedHospital.name}에 전화 문의`}
                         >
                           <PhoneIcon size={16} />
-                          <span>전화</span>
+                          <span>전화 문의</span>
                         </a>
                         <button
                           type="button"
                           className="glass-btn-primary mobile-map-sheet-btn"
                           onClick={() => handleSelectHospital(selectedHospital)}
                         >
-                          상세 보기
+                          상세 진료 정보
                         </button>
                       </div>
                     </div>

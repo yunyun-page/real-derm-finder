@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import type { ViewMode } from '@real-derm-finder/shared';
 import {
+  ArrowRightIcon,
   CloseIcon,
   ListIcon,
   MapIcon,
@@ -9,6 +10,7 @@ import {
   MoonIcon,
   RefreshIcon,
   SearchIcon,
+  ShieldCheckIcon,
   SunIcon,
 } from './icons';
 import type { ThemePreference } from '../hooks/useTheme';
@@ -26,14 +28,19 @@ interface HeaderProps {
   onViewModeChange: (mode: ViewMode) => void;
   themePreference: ThemePreference;
   onThemePreferenceChange: (preference: ThemePreference) => void;
-  isDark: boolean;
 }
 
 const THEME_LABELS: Record<ThemePreference, string> = {
-  system: '시스템(자동)',
+  system: '시스템',
   light: '화이트',
   dark: '다크',
 };
+
+const THEME_OPTIONS: { id: ThemePreference; label: string; Icon: typeof MonitorIcon }[] = [
+  { id: 'system', label: THEME_LABELS.system, Icon: MonitorIcon },
+  { id: 'light', label: THEME_LABELS.light, Icon: SunIcon },
+  { id: 'dark', label: THEME_LABELS.dark, Icon: MoonIcon },
+];
 
 const NEXT_THEME_PREFERENCE: Record<ThemePreference, ThemePreference> = {
   system: 'light',
@@ -54,7 +61,6 @@ export function Header({
   onViewModeChange,
   themePreference,
   onThemePreferenceChange,
-  isDark,
 }: HeaderProps) {
   const ThemeIcon =
     themePreference === 'system' ? MonitorIcon : themePreference === 'light' ? SunIcon : MoonIcon;
@@ -87,47 +93,54 @@ export function Header({
     <header className="glass-header glass-panel">
       <div className="header-top-row">
         <div className="brand-group">
-          <a
-            href="https://yunyun.page"
-            aria-label="윤윤 서비스 허브로 이동"
-            className="hub-logo-link"
-            draggable={false}
-          >
-            <img
-              src={isDark ? 'https://yunyun.page/logo-mark.svg' : 'https://yunyun.page/favicon.svg'}
-              alt=""
-              width={32}
-              height={32}
-              className="hub-logo-img"
-              draggable={false}
-            />
-          </a>
-          <span className="hub-logo-separator" aria-hidden="true" />
-          <h1 className="brand-heading">
-            <a href="/" className="brand-link" draggable={false}>
-              <img
-                src={isDark ? '/app-icon-dark.png' : '/app-icon-light.png'}
-                alt=""
-                width={32}
-                height={32}
-                className="brand-mark-img"
-                draggable={false}
-              />
-              <span className="brand-title">진짜 피부과 찾기</span>
-            </a>
-          </h1>
+          <span className="brand-icon-box" aria-hidden="true">
+            <ShieldCheckIcon size={20} />
+          </span>
+          <div className="brand-text-group">
+            <h1 className="brand-heading">
+              <a href="/" className="brand-link" draggable={false}>
+                <span className="brand-title">진짜 피부과 찾기</span>
+                <span className="brand-cert-badge">심평원 인증 데이터</span>
+              </a>
+            </h1>
+            <p className="brand-subtitle">
+              <span className="brand-subtitle-desktop">
+                건강보험심사평가원 등록 피부과 전문의 의원만 안내합니다
+              </span>
+              <span className="brand-subtitle-mobile">심평원 인증 전문의 의원</span>
+            </p>
+          </div>
         </div>
 
         <div className="header-actions">
+          {/* 모바일: 단일 아이콘 토글(순환), 데스크톱: 시스템/화이트/다크 세그먼트 */}
           <button
             type="button"
-            className="theme-toggle-btn"
+            className="theme-toggle-btn theme-toggle-mobile"
             aria-label={themeControlLabel}
             title={themeControlLabel}
             onClick={() => onThemePreferenceChange(nextThemePreference)}
           >
-            <ThemeIcon size={20} />
+            <ThemeIcon size={18} />
           </button>
+          <div className="theme-segment" role="radiogroup" aria-label="테마 선택">
+            {THEME_OPTIONS.map(({ id, label, Icon }) => {
+              const isActive = themePreference === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isActive}
+                  className={`theme-segment-btn ${isActive ? 'is-active' : ''}`}
+                  onClick={() => onThemePreferenceChange(id)}
+                >
+                  <Icon size={16} />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -195,9 +208,16 @@ export function Header({
           </button>
         </div>
 
-        <div className="search-glass-box">
+        <form
+          className="search-glass-box"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.blur();
+          }}
+        >
           <span className="search-icon">
-            <SearchIcon size={16} />
+            <SearchIcon size={18} />
           </span>
           <input
             type="text"
@@ -208,7 +228,7 @@ export function Header({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
           />
-          {searchQuery && (
+          {searchQuery ? (
             <button
               type="button"
               className="search-clear-btn"
@@ -217,8 +237,12 @@ export function Header({
             >
               <CloseIcon size={16} />
             </button>
+          ) : (
+            <button type="submit" className="search-submit-btn" aria-label="검색">
+              <ArrowRightIcon size={18} />
+            </button>
           )}
-        </div>
+        </form>
       </div>
 
       {!searchQuery.trim() && (recentSearches.length > 0 || recommendedRegions.length > 0) && (
@@ -249,12 +273,13 @@ export function Header({
           )}
           {recommendedRegions.length > 0 && (
             <>
-              <span className="search-suggestions-label">지역 추천</span>
+              <span className="search-suggestions-label">추천 지역</span>
               {recommendedRegions.map((region) => (
                 <button
                   key={`region-${region}`}
                   type="button"
-                  className="glass-btn suggestion-chip"
+                  className={`glass-btn suggestion-chip ${region === '서울 중구' ? 'is-current' : ''}`}
+                  aria-current={region === '서울 중구' ? 'true' : undefined}
                   onClick={() => onSearchChange(region)}
                 >
                   {region}

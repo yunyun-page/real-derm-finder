@@ -3,9 +3,21 @@
   "title": "Derm Yunyun Portfolio",
   "designSystem": {
     "path": "DESIGN.md",
-    "name": "진짜 피부과 찾기",
-    "source": "apps/web/src/styles/tokens.css, base.css, layout.css (extracted 2026-12-15)"
+    "name": "진짜 피부과 찾기 - Clean Skin Teal",
+    "source": "Stitch canvas DESIGN.md (Porcelain White + Deep Teal / Deep Slate Charcoal + Soft Aqua Mint), synced 2026-12-15"
   },
+  "lastSync": "2026-12-15T17:01:37+09:00",
+  "redesignScreens": [
+    { "file": "screens/finder-desktop-light/FinderDesktopLight.html", "title": "주변 전문의 찾기 — 라이트 (데스크톱)", "route": "/", "deviceType": "DESKTOP", "nodeId": "node_5282420582876978217" },
+    { "file": "screens/finder-desktop-dark/FinderDesktopDark.html", "title": "주변 전문의 찾기 — 다크 (데스크톱)", "route": "/", "deviceType": "DESKTOP", "nodeId": "node_10514467886928608801" },
+    { "file": "screens/finder-mobile-light/FinderMobileLight.html", "title": "주변 전문의 찾기 — 라이트 (모바일)", "route": "/", "deviceType": "MOBILE", "nodeId": "node_9715896939627817032" },
+    { "file": "screens/finder-mobile-dark/FinderMobileDark.html", "title": "주변 전문의 찾기 — 다크 (모바일)", "route": "/", "deviceType": "MOBILE", "nodeId": "node_13027827082147916016" },
+    { "file": "screens/finder-mobile-map/FinderMobileMap.html", "title": "주변 전문의 찾기 — 지도 보기 (모바일)", "route": "/", "deviceType": "MOBILE", "nodeId": "node_9032532746941916178" },
+    { "file": "screens/detail-modal-desktop/DetailModalDesktop.html", "title": "병원 상세 모달 (데스크톱)", "route": "/?hospital=<id>", "deviceType": "DESKTOP", "nodeId": "node_2223352826859622114" },
+    { "file": "screens/detail-modal-desktop-dark/DetailModalDesktopDark.html", "title": "병원 상세 모달 — 다크 (데스크톱)", "route": "/?hospital=<id>", "deviceType": "DESKTOP", "nodeId": "node_13847804442913589656" },
+    { "file": "screens/detail-modal-mobile/DetailModalMobile.html", "title": "병원 상세 모달 — 하단 시트 (모바일)", "route": "/?hospital=<id>", "deviceType": "MOBILE", "nodeId": "node_13544536458946893809" },
+    { "file": "screens/detail-modal-mobile-dark/DetailModalMobileDark.html", "title": "병원 상세 모달 — 다크 하단 시트 (모바일)", "route": "/?hospital=<id>", "deviceType": "MOBILE", "nodeId": "node_7329101473932767142" }
+  ],
   "referenceScreens": [
     { "file": "reference/desktop-list-light.html", "title": "참조: / 데스크톱 목록 (라이트)", "route": "/", "deviceType": "DESKTOP", "viewport": "1440x1000" },
     { "file": "reference/desktop-list-dark.html", "title": "참조: / 데스크톱 목록 (다크)", "route": "/", "deviceType": "DESKTOP", "viewport": "1440x1000" },
@@ -19,5 +31,6 @@
     "count": 20,
     "includes": ["index.html", "package.json", "src/main.tsx", "src/App.tsx", "src/styles/", "src/components/", "src/hooks/", "src/services/hira.ts", "src/utils/location.ts"]
   },
+  "appliedTo": "apps/web/src/styles/tokens.css, base.css, layout.css; apps/web/index.html fonts/theme-color; Header/HospitalCard/HospitalDetailModal/App mobile sheet/InteractiveMap pin styles",
   "exportedAt": "2026-12-15"
 }
