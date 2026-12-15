@@ -1,3 +1,5 @@
+import apiWorker from './api/index';
+
 function withSecurityHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
   headers.set('X-Content-Type-Options', 'nosniff');
@@ -13,12 +15,12 @@ function withSecurityHeaders(response: Response): Response {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
     try {
       if (url.pathname.startsWith('/api/')) {
-        return withSecurityHeaders(await env.API.fetch(request));
+        return withSecurityHeaders(await apiWorker.fetch(request, env, ctx));
       }
 
       return withSecurityHeaders(await env.ASSETS.fetch(request));

@@ -24,7 +24,7 @@ jobs:
           API_SYNC_URL: ${{ vars.API_SYNC_URL || 'https://derm.yunyun.page/api/sync' }}
         run: |
           if [ -z "$SYNC_SECRET" ]; then
-            echo "::error::SYNC_SECRET is not configured in GitHub Secrets. Register the secret matching real-derm-finder-api Worker's SYNC_SECRET."
+            echo "::error::SYNC_SECRET is not configured in GitHub Secrets. Register the secret matching real-derm-finder Worker's SYNC_SECRET."
             exit 1
           fi
 

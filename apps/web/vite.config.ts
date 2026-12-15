@@ -8,7 +8,6 @@ export default defineConfig({
     react(),
     cloudflare({
       configPath: './wrangler.jsonc',
-      auxiliaryWorkers: [{ configPath: '../api/wrangler.jsonc' }],
     }),
   ],
 });

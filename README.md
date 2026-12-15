@@ -3,7 +3,7 @@
 > **건강보험심사평가원(HIRA) 공공데이터 기반 풀스택 Cloudflare Workers 모노레포 (Clean Skin Teal UI)**
 
 비전문의 시술 중심 의원과 구별하여, 피부 질환을 전문적으로 수련받은 **피부과 전문의 의원**을 내 주변 위치·전국 통합 검색·인터랙티브 지도에서 빠르고 정확하게 찾아주는 서비스입니다.  
-프론트엔드(`apps/web`)와 백엔드(`apps/api`) 모두 **Cloudflare Workers**에 배포되며, npm workspaces 모노레포로 구성되어 있습니다.
+프론트엔드와 백엔드 API가 하나의 **Cloudflare Worker**(`real-derm-finder`)에 통합 배포되며, npm workspaces 모노레포로 구성되어 있습니다.
 
 ---
 
@@ -12,8 +12,7 @@
 ```
 real-derm-finder/
 ├── apps/
-│   ├── web/              # React 19 + Vite 8 + @cloudflare/vite-plugin (Workers Static Assets + Service Binding)
-│   └── api/              # Cloudflare Worker (HIRA 프록시, Workers KV 캐싱, /api/sync 동기화)
+│   └── web/              # React 19 + Vite 8 + @cloudflare/vite-plugin (Workers Static Assets + API 핸들러 통합 Worker)
 ├── packages/
 │   └── shared/           # @real-derm-finder/shared (Hospital 타입, HIRA 정규화, 거리/지역 유틸)
 ├── package.json          # npm workspaces ("apps/*", "packages/*")
@@ -24,12 +23,11 @@ real-derm-finder/
 
 ## Cloudflare 아키텍처
 
-1. **프론트엔드 Worker (`real-derm-finder-web`)**
+1. **통합 Worker (`real-derm-finder`)**
    - `@cloudflare/vite-plugin` + Workers Static Assets (`not_found_handling: "single-page-application"`)
-   - [worker/index.ts](apps/web/worker/index.ts)가 `/api/*` 요청을 **Service Binding (`env.API`)** 으로 `real-derm-finder-api` Worker에 내부 RPC/HTTP 전달하여 CORS 지연 없이 동일 오리진(`/api/hospitals`, `/api/health`)으로 서빙합니다.
-2. **백엔드 Worker (`real-derm-finder-api`)**
-   - **Workers KV (`SKIN_KV`)** 캐싱 및 **GitHub Actions 스케줄(`.github/workflows/sync-hira.yml`, 매일 04:00 KST)** 전국 데이터 자동 갱신
-   - `HIRA_API_KEY` 및 `SYNC_SECRET` 시크릿 격리 보관
+   - [worker/index.ts](apps/web/worker/index.ts)가 `/api/*` 요청을 같은 Worker 안의 API 핸들러([worker/api/index.ts](apps/web/worker/api/index.ts))에 직접 위임하고, 나머지는 `ASSETS`에서 서빙합니다. 보안 헤더는 게이트웨이에서 일괄 적용합니다.
+   - **Workers KV (`SKIN_KV`)** 캐싱 및 **GitHub Actions 스케줄(`.github/workflows/sync-hira.yml`, 매일 04:00 KST)** 전국 데이터 자동 갱신 (`POST /api/sync`)
+   - `HIRA_API_KEY` 및 `SYNC_SECRET` 시크릿은 이 Worker에 보관합니다.
    - Workers Logs + Traces 활성화 (`observability.enabled: true`)
    - 로컬 개발 또는 API 미설정(`503`) 상태에서도 `apps/web/public/data/fallbackHospitals.json`(1,000건)으로 자동 폴백 동작
 3. **UI & 기능**
@@ -48,11 +46,11 @@ npm install
 # 2. Cloudflare Worker 바인딩 타입 생성
 npm run cf:types
 
-# 3. (선택) 백엔드 로컬 시크릿 설정
-cp apps/api/.dev.vars.example apps/api/.dev.vars
+# 3. (선택) Worker 로컬 시크릿 설정
+cp apps/web/.dev.vars.example apps/web/.dev.vars
 # HIRA_API_KEY, SYNC_SECRET 값 입력
 
-# 4. 풀스택 로컬 개발 서버 실행 (Frontend + API Auxiliary Worker 통합 구동)
+# 4. 로컬 개발 서버 실행 (Vite + Cloudflare plugin 단일 Worker 구동)
 npm run dev
 ```
 
@@ -61,27 +59,27 @@ npm run dev
 ```bash
 npm run lint           # Oxlint 전체 검사
 npm run typecheck      # shared + api + web TypeScript 검사
-npm run build          # Frontend + API 번들 빌드
-npm run deploy:dry-run # 두 Worker 배포 패키징 드라이런
+npm run build          # Frontend + Worker 번들 빌드
+npm run deploy:dry-run # Worker 배포 패키징 드라이런
 ```
 
 ---
 
 ## Cloudflare 배포 (GitHub Actions)
 
-`main` 브랜치 푸시 시 `.github/workflows/deploy.yml`이 린트·타입체크·빌드 후 `apps/api` → `apps/web` 순서로 자동 배포합니다.
+`main` 브랜치 푸시 시 `.github/workflows/deploy.yml`이 린트·타입체크·빌드 후 단일 Worker(`real-derm-finder`)로 자동 배포합니다.
 정기 동기화는 `.github/workflows/sync-hira.yml`이 매일 04:00 KST(`0 19 * * *`)에 `/api/sync`를 호출하여 수행합니다.
 
-1. **API Worker 시크릿 등록 (최초 1회)**
+1. **Worker 시크릿 등록 (최초 1회)**
    ```bash
-   npx wrangler secret put HIRA_API_KEY --config apps/api/wrangler.jsonc
-   npx wrangler secret put SYNC_SECRET --config apps/api/wrangler.jsonc
+   npx wrangler secret put HIRA_API_KEY --config apps/web/wrangler.jsonc
+   npx wrangler secret put SYNC_SECRET --config apps/web/wrangler.jsonc
    ```
 2. **수동 로컬 배포 (필요 시)**
    ```bash
    npm run deploy
    ```
-   (`apps/api`가 먼저 배포되어야 `apps/web`의 Service Binding `real-derm-finder-api`가 연결됩니다. `apps/api`의 `SKIN_KV` 네임스페이스는 첫 배포 시 자동 프로비저닝됩니다.)
+   (`SKIN_KV`는 기존 네임스페이스를 그대로 바인딩합니다. 커스텀 도메인 `derm.yunyun.page`는 Worker 도메인으로 연결합니다.)
 
 ---
 

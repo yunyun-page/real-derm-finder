@@ -42,7 +42,7 @@ async function handleHealth(request: Request, env: Env): Promise<Response> {
   return jsonWithCors(
     {
       status: 'ok',
-      service: 'real-derm-finder-api',
+      service: 'real-derm-finder',
       cachedCount: cached?.hospitals.length ?? 0,
       updatedAt: cached?.updatedAt ?? null,
       syncState: syncState
@@ -220,9 +220,5 @@ export default {
         env.ALLOWED_ORIGINS
       );
     }
-  },
-
-  async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(runScheduledSync(env, controller.cron));
   },
 } satisfies ExportedHandler<Env>;
