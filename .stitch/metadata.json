@@ -14,5 +14,10 @@
     { "file": "reference/desktop-detail-modal.html", "title": "참조: /?hospital= 상세 모달 (데스크톱)", "route": "/?hospital=<id>", "deviceType": "DESKTOP", "viewport": "1440x1000" },
     { "file": "reference/mobile-detail-modal.html", "title": "참조: /?hospital= 상세 모달 (모바일)", "route": "/?hospital=<id>", "deviceType": "MOBILE", "viewport": "390x844" }
   ],
+  "codeFiles": {
+    "prefix": "code/apps/web/",
+    "count": 20,
+    "includes": ["index.html", "package.json", "src/main.tsx", "src/App.tsx", "src/styles/", "src/components/", "src/hooks/", "src/services/hira.ts", "src/utils/location.ts"]
+  },
   "exportedAt": "2026-12-15"
 }
