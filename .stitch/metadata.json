@@ -1,0 +1,18 @@
+{
+  "projectId": "13325818787648329159",
+  "title": "Derm Yunyun Portfolio",
+  "designSystem": {
+    "path": "DESIGN.md",
+    "name": "진짜 피부과 찾기",
+    "source": "apps/web/src/styles/tokens.css, base.css, layout.css (extracted 2026-12-15)"
+  },
+  "referenceScreens": [
+    { "file": "reference/desktop-list-light.html", "title": "참조: / 데스크톱 목록 (라이트)", "route": "/", "deviceType": "DESKTOP", "viewport": "1440x1000" },
+    { "file": "reference/desktop-list-dark.html", "title": "참조: / 데스크톱 목록 (다크)", "route": "/", "deviceType": "DESKTOP", "viewport": "1440x1000" },
+    { "file": "reference/mobile-list-light.html", "title": "참조: / 모바일 목록 (라이트)", "route": "/", "deviceType": "MOBILE", "viewport": "390x844" },
+    { "file": "reference/mobile-map-sheet.html", "title": "참조: / 모바일 지도 + 하단 시트", "route": "/", "deviceType": "MOBILE", "viewport": "390x844" },
+    { "file": "reference/desktop-detail-modal.html", "title": "참조: /?hospital= 상세 모달 (데스크톱)", "route": "/?hospital=<id>", "deviceType": "DESKTOP", "viewport": "1440x1000" },
+    { "file": "reference/mobile-detail-modal.html", "title": "참조: /?hospital= 상세 모달 (모바일)", "route": "/?hospital=<id>", "deviceType": "MOBILE", "viewport": "390x844" }
+  ],
+  "exportedAt": "2026-12-15"
+}
