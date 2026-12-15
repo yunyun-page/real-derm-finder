@@ -198,7 +198,7 @@ async function main() {
 
   await execFileAsync(
     'npx',
-    ['wrangler', 'kv', 'bulk', 'put', `--namespace-id=${namespaceId}`, `--path=${bulkPath}`],
+    ['wrangler', 'kv', 'bulk', 'put', bulkPath, `--namespace-id=${namespaceId}`],
     { cwd: rootDir, env: process.env, stdio: 'inherit' }
   );
 
