@@ -41,8 +41,7 @@ jobs:
               "${API_SYNC_URL}")
             curl_exit=$?
             set -e
-            cat /tmp/sync-response.json 2>/dev/null || true
-            echo ""
+            python3 -c 'import json; d=json.load(open("/tmp/sync-response.json")); print({"status": d.get("status"), "count": d.get("count")}) if d.get("status") else print("Sync response body suppressed")' 2>/dev/null || echo "Sync response body suppressed (HTTP ${http_code})"
 
             if [ "$curl_exit" -eq 0 ] && [ "$http_code" = "200" ]; then
               echo "Sync succeeded on attempt ${attempt}"

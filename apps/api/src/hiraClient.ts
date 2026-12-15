@@ -66,7 +66,7 @@ async function fetchHiraJson(url: string, timeoutMs: number): Promise<HiraApiRes
     try {
       data = JSON.parse(text) as HiraGatewayResponse;
     } catch {
-      throw new Error(`HIRA returned non-JSON response: ${text.slice(0, 120)}`);
+      throw new Error('HIRA returned non-JSON response');
     }
 
     const gwHeader = data.OpenAPI_ServiceResponse?.cmmMsgHeader;

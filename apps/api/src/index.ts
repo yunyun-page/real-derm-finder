@@ -43,14 +43,12 @@ async function handleHealth(request: Request, env: Env): Promise<Response> {
     {
       status: 'ok',
       service: 'real-derm-finder-api',
-      hasApiKey: Boolean(env.HIRA_API_KEY?.trim()),
       cachedCount: cached?.hospitals.length ?? 0,
       updatedAt: cached?.updatedAt ?? null,
       syncState: syncState
         ? {
             retryCount: syncState.retryCount,
             retryAfter: syncState.retryAfter,
-            lastError: syncState.lastError,
           }
         : null,
     },
@@ -167,7 +165,7 @@ async function handleSync(request: Request, env: Env): Promise<Response> {
       })
     );
     return jsonWithCors(
-      { error: 'HIRA sync failed', detail: errorMessage },
+      { error: 'HIRA sync failed' },
       { status: 502 },
       request,
       env.ALLOWED_ORIGINS
