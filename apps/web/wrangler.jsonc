@@ -5,12 +5,6 @@
   "compatibility_date": "2026-11-22",
   "compatibility_flags": ["nodejs_compat"],
   "upload_source_maps": true,
-  "routes": [
-    {
-      "pattern": "derm.yunyun.page",
-      "custom_domain": true
-    }
-  ],
   "assets": {
     "not_found_handling": "single-page-application",
     "binding": "ASSETS",
