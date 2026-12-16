@@ -460,25 +460,65 @@
   flex-direction: column;
   gap: 12px;
   padding-right: 2px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--outline-variant) transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .list-scroll-area::-webkit-scrollbar {
-  width: 6px;
+  display: none;
 }
 
-.list-scroll-area::-webkit-scrollbar-track {
-  background: transparent;
+/* 병원 리스트 스크롤 안내 (스크롤바 대신 하단 페이드 + 힌트) */
+.list-scroll-shell {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.list-scroll-area::-webkit-scrollbar-thumb {
-  background: var(--outline-variant);
+.list-scroll-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 72px;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--color-bg-base) 8%, transparent 100%);
+  opacity: 0.92;
+}
+
+.scroll-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--glass-border);
   border-radius: 9999px;
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-shadow);
+  color: var(--color-text-default);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.list-scroll-area::-webkit-scrollbar-thumb:hover {
-  background: var(--outline);
+.scroll-hint:hover {
+  background: var(--glass-bg-hover);
+  color: var(--color-text-strong);
+}
+
+.scroll-hint svg {
+  animation: scrollHintBounce 1.6s ease-in-out infinite;
 }
 
 .map-column {
@@ -497,7 +537,7 @@
 
 /* 모바일 지도 탭: 남은 뷰포트 높이를 채우고, 선택 병원 미리보기를 하단에 고정 */
 @media (max-width: 1023.98px) {
-  .is-view-map #panel-list {
+  .is-view-map .list-scroll-shell {
     display: none;
   }
 
@@ -549,12 +589,6 @@
   min-width: 0;
 }
 
-.bookmark-icon-btn.mobile-map-sheet-bookmark {
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
-}
-
 .mobile-map-sheet-info {
   min-width: 0;
   display: flex;
@@ -599,8 +633,8 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: 16px;
+  gap: 8px;
+  padding: 10px 14px;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-panel);
   background: var(--glass-bg);
@@ -613,14 +647,14 @@
 .filter-summary {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 1px;
   min-width: 0;
 }
 
 .filter-title {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
-  line-height: 24px;
+  line-height: 22px;
   letter-spacing: -0.1px;
   color: var(--color-text-strong);
 }
@@ -637,7 +671,7 @@
 .filter-subtitle {
   font-size: 12px;
   font-weight: 400;
-  line-height: 18px;
+  line-height: 16px;
   color: var(--color-text-subtle);
 }
 
@@ -650,8 +684,8 @@
 }
 
 .filter-chip-btn {
-  min-height: 40px;
-  padding: 0 12px;
+  min-height: 36px;
+  padding: 0 10px;
   border-radius: var(--radius-control);
   font-size: 12px;
   font-weight: 600;
@@ -663,22 +697,6 @@
   background: var(--glass-badge-bg);
   border-color: var(--brand-primary);
   color: var(--glass-badge-text);
-}
-
-/* 저장 활성 상태: secondary-container 틴트 + 주요색 */
-.filter-chip-btn.is-bookmark-active,
-.modal-icon-btn.is-bookmark-active {
-  background: var(--glass-badge-bg);
-  border-color: transparent;
-  color: var(--brand-primary);
-}
-
-.bookmark-count-pill {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--brand-primary);
-  font-variant-numeric: tabular-nums;
 }
 
 /* 드롭다운 메뉴 */
@@ -870,33 +888,6 @@
 
 .distance-full {
   display: none;
-}
-
-.bookmark-icon-btn {
-  width: 40px;
-  height: 40px;
-  margin: 0;
-  border: none;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--color-text-subtle);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: color 0.12s ease-out, background-color 0.12s ease-out, transform 0.12s ease-out;
-}
-
-.bookmark-icon-btn:hover {
-  background: var(--glass-bg-subtle);
-  color: var(--brand-primary);
-}
-
-/* 저장된 병원: secondary-container 배경 + 주요색 하트 */
-.bookmark-icon-btn.is-saved {
-  background: var(--glass-badge-bg);
-  color: var(--brand-primary);
 }
 
 .hospital-name {
@@ -2064,11 +2055,6 @@
     min-height: 0;
   }
 
-  .list-scroll-area {
-    margin-right: -6px;
-    padding-right: 6px;
-  }
-
   .header-controls-row {
     display: grid;
     grid-template-columns: 423px minmax(0, 1fr);
@@ -2167,16 +2153,6 @@
 
   .dropdown-item:hover {
     background: transparent;
-  }
-
-  .bookmark-icon-btn:hover {
-    background: var(--glass-bg-subtle);
-    color: var(--color-text-subtle);
-  }
-
-  .bookmark-icon-btn.is-saved:hover {
-    background: var(--glass-badge-bg);
-    color: var(--brand-primary);
   }
 
   .hospital-name-btn:hover {

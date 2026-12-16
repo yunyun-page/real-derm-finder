@@ -9,10 +9,9 @@ import { HospitalCardSkeleton } from './components/HospitalCardSkeleton';
 import { InteractiveMap } from './components/InteractiveMap';
 import { HospitalDetailModal } from './components/HospitalDetailModal';
 import { useTheme } from './hooks/useTheme';
-import { useBookmarks } from './hooks/useBookmarks';
 import { useToast } from './hooks/useToast';
 import { calculateDistance, formatDistance, reverseGeocode, getRegionCoords } from './utils/location';
-import { HeartIcon, PhoneIcon } from './components/icons';
+import { ChevronDownIcon, PhoneIcon } from './components/icons';
 import {
   type FetchDermatologistsResult,
   fetchNearbyDermatologists,
@@ -122,7 +121,6 @@ function getInitialDeepLinkHospitalId(): string | null {
 
 export function App() {
   const { themePreference, setThemePreference } = useTheme();
-  const { bookmarkedIds, isBookmarked, toggleBookmark, bookmarkCount } = useBookmarks();
   const { toastMessage, toastAction, toastKey, showToast, handleToastAction } = useToast();
   const listScrollRef = useRef<HTMLDivElement>(null);
 
@@ -134,7 +132,6 @@ export function App() {
   const [recentSearches, setRecentSearches] = useState<string[]>(loadRecentSearches);
   const [sortOption, setSortOption] = useState<SortOption>('distance');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
-  const [showBookmarksOnly, setShowBookmarksOnly] = useState(false);
 
   const [selectedHospital, setSelectedHospital] = useState<Hospital | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState<boolean>(false);
@@ -152,6 +149,7 @@ export function App() {
   const [dataUpdatedAt, setDataUpdatedAt] = useState<string | null>(null);
   const [isFallbackData, setIsFallbackData] = useState<boolean>(false);
   const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_RADIUS_KM);
+  const [showScrollHint, setShowScrollHint] = useState<boolean>(false);
 
   const requestIdRef = useRef<number>(0);
   const locationRequestIdRef = useRef<number>(0);
@@ -159,6 +157,32 @@ export function App() {
   const hasLocationFixRef = useRef<boolean>(false);
   const modalHistoryPushedRef = useRef<boolean>(false);
   const listScrollYRef = useRef<number>(0);
+
+  const updateScrollHint = useCallback(() => {
+    const el = listScrollRef.current;
+    if (!el) return;
+    setShowScrollHint(el.scrollHeight - el.scrollTop - el.clientHeight > 16);
+  }, []);
+
+  const handleScrollHintClick = useCallback(() => {
+    const el = listScrollRef.current;
+    if (!el) return;
+    el.scrollBy({ top: Math.max(160, Math.round(el.clientHeight * 0.72)), behavior: 'smooth' });
+  }, []);
+
+  // 리스트 영역이나 뷰포트 크기가 바뀌면 스크롤 안내 노출 여부를 다시 계산합니다.
+  useEffect(() => {
+    const el = listScrollRef.current;
+    if (!el) return;
+    updateScrollHint();
+    const observer = new ResizeObserver(updateScrollHint);
+    observer.observe(el);
+    window.addEventListener('resize', updateScrollHint);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateScrollHint);
+    };
+  }, [updateScrollHint]);
 
   // 검색어가 일정 시간 유지되면 최근 검색어로 저장합니다.
   useEffect(() => {
@@ -187,13 +211,12 @@ export function App() {
     }
   }, []);
 
-  // 전국 검색/저장 목록/딥링크가 필요한 경우에만 폴백 데이터를 불러옵니다.
+  // 전국 검색/딥링크가 필요한 경우에만 폴백 데이터를 불러옵니다.
   const fallbackLoadRequestedRef = useRef<boolean>(false);
   useEffect(() => {
     const needsFallback =
       Boolean(initialDeepLinkId) ||
-      deferredSearchQuery.trim().length > 0 ||
-      showBookmarksOnly;
+      deferredSearchQuery.trim().length > 0;
     if (!needsFallback || fallbackLoadRequestedRef.current) return;
     fallbackLoadRequestedRef.current = true;
 
@@ -204,7 +227,7 @@ export function App() {
     return () => {
       isMounted = false;
     };
-  }, [initialDeepLinkId, deferredSearchQuery, showBookmarksOnly]);
+  }, [initialDeepLinkId, deferredSearchQuery]);
 
   // 딥링크로 열린 병원은 폴백 로드 완료 후 상세 모달로 엽니다.
   useEffect(() => {
@@ -581,26 +604,6 @@ export function App() {
     }
   }, []);
 
-  const handleToggleBookmark = useCallback(
-    (hosp: Hospital) => {
-      const added = toggleBookmark(hosp.id);
-      if (added) {
-        showToast(`'${hosp.name}'을(를) 저장했습니다.`);
-      } else {
-        showToast(`'${hosp.name}' 저장을 해제했습니다.`, {
-          durationMs: 4000,
-          action: {
-            label: '되돌리기',
-            onAction: () => {
-              toggleBookmark(hosp.id);
-            },
-          },
-        });
-      }
-    },
-    [showToast, toggleBookmark]
-  );
-
   const handleCopyAddress = useCallback(
     async (address: string) => {
       const ok = await copyTextToClipboard(address);
@@ -641,29 +644,6 @@ export function App() {
     const trimmed = deferredSearchQuery.trim().toLowerCase();
     const tokens = trimmed ? trimmed.split(/\s+/).filter(Boolean) : [];
 
-    if (showBookmarksOnly) {
-      const fallbackAll = fallbackHospitals.map((h) => ({
-        ...h,
-        distance: calculateDistance(userCoords.lat, userCoords.lng, h.lat, h.lng),
-      }));
-      const combinedMap = new Map<string, Hospital>();
-      for (const h of fallbackAll) combinedMap.set(h.id, h);
-      for (const h of hospitals) combinedMap.set(h.id, h);
-
-      let bookmarkedList = Array.from(combinedMap.values())
-        .filter((h) => bookmarkedIds.includes(h.id))
-        .map((hosp) => ({
-          ...hosp,
-          distance: calculateDistance(userCoords.lat, userCoords.lng, hosp.lat, hosp.lng),
-        }));
-
-      if (tokens.length > 0) {
-        bookmarkedList = bookmarkedList.filter((hosp) => matchesSearchTokens(hosp, tokens));
-      }
-
-      return sortHospitals(bookmarkedList, sortOption);
-    }
-
     if (!trimmed) {
       const maxDistanceMeters = radiusKm * 1000;
       const nearby = hospitals
@@ -692,10 +672,10 @@ export function App() {
       .filter((hosp) => matchesSearchTokens(hosp, tokens));
 
     return sortHospitals(searchList, sortOption);
-  }, [bookmarkedIds, hospitals, fallbackHospitals, radiusKm, deferredSearchQuery, showBookmarksOnly, sortOption, userCoords]);
+  }, [hospitals, fallbackHospitals, radiusKm, deferredSearchQuery, sortOption, userCoords]);
 
   // 검색 조건이 바뀌면 페이지네이션과 목록 스크롤을 초기화합니다.
-  const criteriaKey = `${deferredSearchQuery}|${sortOption}|${radiusKm}|${showBookmarksOnly}|${userCoords.lat},${userCoords.lng}`;
+  const criteriaKey = `${deferredSearchQuery}|${sortOption}|${radiusKm}|${userCoords.lat},${userCoords.lng}`;
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [prevCriteriaKey, setPrevCriteriaKey] = useState(criteriaKey);
   if (prevCriteriaKey !== criteriaKey) {
@@ -706,6 +686,13 @@ export function App() {
     listScrollRef.current?.scrollTo({ top: 0 });
   }, [criteriaKey]);
   const visibleHospitals = filteredHospitals.slice(0, visibleCount);
+
+  // 목록 내용이나 로딩 상태가 바뀐 뒤(폰트·카드 렌더 포함) 스크롤 안내를 갱신합니다.
+  useEffect(() => {
+    updateScrollHint();
+    const timer = window.setTimeout(updateScrollHint, 250);
+    return () => window.clearTimeout(timer);
+  }, [updateScrollHint, visibleHospitals.length, filteredHospitals.length, isLoadingHospitals, hospitalLoadError, viewMode]);
 
   return (
     <>
@@ -736,9 +723,6 @@ export function App() {
                 onSelectRadius={handleSelectRadius}
                 sortOption={sortOption}
                 onSelectSort={setSortOption}
-                showBookmarksOnly={showBookmarksOnly}
-                onToggleBookmarksOnly={() => setShowBookmarksOnly((prev) => !prev)}
-                bookmarkCount={bookmarkCount}
                 onInvalidRadius={showToast}
               />
 
@@ -775,18 +759,6 @@ export function App() {
                             </span>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          className={`bookmark-icon-btn mobile-map-sheet-bookmark ${isBookmarked(selectedHospital.id) ? 'is-saved' : ''}`}
-                          onClick={() => handleToggleBookmark(selectedHospital)}
-                          aria-label={
-                            isBookmarked(selectedHospital.id)
-                              ? `${selectedHospital.name} 저장 해제`
-                              : `${selectedHospital.name} 저장`
-                          }
-                        >
-                          <HeartIcon size={18} filled={isBookmarked(selectedHospital.id)} />
-                        </button>
                       </div>
                       <div className="mobile-map-sheet-info">
                         <h3 className="mobile-map-sheet-name">{selectedHospital.name}</h3>
@@ -817,16 +789,18 @@ export function App() {
                 </div>
               )}
 
-              <div
-                id="panel-list"
-                ref={listScrollRef}
-                className="list-scroll-area"
-                role="tabpanel"
-                aria-labelledby="tab-list"
-                tabIndex={0}
-              >
+              <div className="list-scroll-shell">
+                <div
+                  id="panel-list"
+                  ref={listScrollRef}
+                  className="list-scroll-area"
+                  role="tabpanel"
+                  aria-labelledby="tab-list"
+                  tabIndex={0}
+                  onScroll={updateScrollHint}
+                >
               {/* 실시간 심평원 연결 지연 시 내장 데이터 사용 안내 */}
-              {isFallbackData && !showBookmarksOnly && (
+              {isFallbackData && (
                 <div className="glass-panel data-notice" role="status">
                   <span className="data-notice-text">
                     실시간 심평원 연결이 지연되어 {FALLBACK_SNAPSHOT_DATE} 기준 내장 데이터를 표시하고 있습니다.
@@ -858,13 +832,13 @@ export function App() {
                   </button>
                 </div>
               )}
-              {isLoadingHospitals && !showBookmarksOnly ? (
+              {isLoadingHospitals ? (
                 <div className="hospital-list" aria-busy="true" aria-label="병원 목록 불러오는 중">
                   <HospitalCardSkeleton />
                   <HospitalCardSkeleton />
                   <HospitalCardSkeleton />
                 </div>
-              ) : hospitalLoadError && !showBookmarksOnly ? (
+              ) : hospitalLoadError ? (
                 <div className="glass-panel state-card" role="alert">
                   <h2 className="state-card-title">
                     {hospitalLoadError}
@@ -882,23 +856,7 @@ export function App() {
                 </div>
               ) : filteredHospitals.length === 0 ? (
                 <div className="glass-panel state-card">
-                  {showBookmarksOnly ? (
-                    <>
-                      <h2 className="state-card-title">
-                        저장한 피부과 의원이 없습니다
-                      </h2>
-                      <p className="state-card-body">
-                        병원 카드의 하트 버튼을 눌러 자주 찾는 피부과를 저장해 보세요.
-                      </p>
-                      <button
-                        type="button"
-                        className="glass-btn-primary"
-                                                onClick={() => setShowBookmarksOnly(false)}
-                      >
-                        전체 병원 보기
-                      </button>
-                    </>
-                  ) : searchQuery.trim() ? (
+                  {searchQuery.trim() ? (
                     <>
                       <h2 className="state-card-title">
                         '{searchQuery.trim()}' 검색 결과가 없습니다
@@ -949,9 +907,7 @@ export function App() {
                       <HospitalCard
                         hospital={hospital}
                         isSelected={selectedHospital?.id === hospital.id}
-                        isBookmarked={isBookmarked(hospital.id)}
                         onSelect={handleSelectHospital}
-                        onToggleBookmark={handleToggleBookmark}
                       />
                     </li>
                   ))}
@@ -989,6 +945,21 @@ export function App() {
                   </p>
                 </div>
               </footer>
+                </div>
+                {showScrollHint && (
+                  <>
+                    <div className="list-scroll-fade" aria-hidden="true" />
+                    <button
+                      type="button"
+                      className="scroll-hint"
+                      onClick={handleScrollHintClick}
+                      aria-label="병원 목록 아래로 스크롤"
+                    >
+                      <span>스크롤해서 더 보기</span>
+                      <ChevronDownIcon size={13} />
+                    </button>
+                  </>
+                )}
               </div>
             </section>
 
@@ -1027,8 +998,6 @@ export function App() {
 
         <HospitalDetailModal
           hospital={isDetailOpen ? selectedHospital : null}
-          isBookmarked={selectedHospital ? isBookmarked(selectedHospital.id) : false}
-          onToggleBookmark={handleToggleBookmark}
           onCopyAddress={handleCopyAddress}
           onShareHospital={handleShareHospital}
           onClose={handleCloseDetail}

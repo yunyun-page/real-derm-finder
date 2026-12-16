@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import type { SortOption } from '@real-derm-finder/shared';
-import { CheckIcon, ChevronDownIcon, HeartIcon } from './icons';
+import { CheckIcon, ChevronDownIcon } from './icons';
 
 const SORT_OPTIONS: { id: SortOption; label: string; description: string }[] = [
   { id: 'distance', label: '가까운 순', description: '현재 위치에서 거리 가까운 순' },
@@ -15,9 +15,6 @@ interface FilterBarProps {
   onSelectRadius: (km: number) => void;
   sortOption: SortOption;
   onSelectSort: (option: SortOption) => void;
-  showBookmarksOnly: boolean;
-  onToggleBookmarksOnly: () => void;
-  bookmarkCount: number;
   onInvalidRadius: (msg: string) => void;
 }
 
@@ -28,9 +25,6 @@ export function FilterBar({
   onSelectRadius,
   sortOption,
   onSelectSort,
-  showBookmarksOnly,
-  onToggleBookmarksOnly,
-  bookmarkCount,
   onInvalidRadius,
 }: FilterBarProps) {
   const [isRadiusMenuOpen, setIsRadiusMenuOpen] = useState(false);
@@ -43,7 +37,7 @@ export function FilterBar({
   const sortMenuRef = useRef<HTMLDivElement>(null);
 
   const trimmedQuery = searchQuery.trim();
-  const isRadiusVisible = !trimmedQuery && !showBookmarksOnly;
+  const isRadiusVisible = !trimmedQuery;
   const activeSortLabel = SORT_OPTIONS.find((o) => o.id === sortOption)?.label || '가까운 순';
 
   useEffect(() => {
@@ -108,19 +102,13 @@ export function FilterBar({
   };
 
   let titleText = '내 주변 전문의 의원';
-  if (showBookmarksOnly && trimmedQuery) {
-    titleText = `'${trimmedQuery}' 저장 병원 결과`;
-  } else if (showBookmarksOnly) {
-    titleText = '저장한 전문의 의원';
-  } else if (trimmedQuery) {
+  if (trimmedQuery) {
     titleText = `'${trimmedQuery}' 검색 결과`;
   }
 
   let subtitleText = activeSortLabel;
   if (isRadiusVisible) {
     subtitleText = `반경 ${radiusKm}km · ${activeSortLabel}`;
-  } else if (showBookmarksOnly) {
-    subtitleText = `전국 저장 목록 · ${activeSortLabel}`;
   } else {
     subtitleText = `전국 통합 검색 · ${activeSortLabel}`;
   }
@@ -142,21 +130,6 @@ export function FilterBar({
       </div>
 
       <div className="filter-actions">
-        <button
-          type="button"
-          className={`glass-btn filter-chip-btn ${showBookmarksOnly ? 'is-bookmark-active' : ''}`}
-          onClick={() => {
-            setIsRadiusMenuOpen(false);
-            setIsSortMenuOpen(false);
-            onToggleBookmarksOnly();
-          }}
-          aria-pressed={showBookmarksOnly}
-        >
-          <HeartIcon size={14} filled={showBookmarksOnly} />
-          <span>저장</span>
-          {bookmarkCount > 0 && <span className="bookmark-count-pill">{bookmarkCount}</span>}
-        </button>
-
         {isRadiusVisible && (
           <div className="dropdown-anchor">
             <button

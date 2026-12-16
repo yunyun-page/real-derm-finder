@@ -4,7 +4,6 @@ import { formatDistance } from '../utils/location';
 import {
   CloseIcon,
   CopyIcon,
-  HeartIcon,
   MapIcon,
   NavigationIcon,
   PhoneIcon,
@@ -14,8 +13,6 @@ import {
 
 interface HospitalDetailModalProps {
   hospital: Hospital | null;
-  isBookmarked: boolean;
-  onToggleBookmark: (hosp: Hospital) => void;
   onCopyAddress: (address: string) => void;
   onShareHospital: (hosp: Hospital) => void;
   onClose: () => void;
@@ -23,8 +20,6 @@ interface HospitalDetailModalProps {
 
 export function HospitalDetailModal({
   hospital,
-  isBookmarked,
-  onToggleBookmark,
   onCopyAddress,
   onShareHospital,
   onClose,
@@ -135,15 +130,6 @@ export function HospitalDetailModal({
           </div>
 
           <div className="modal-icon-actions">
-            <button
-              type="button"
-              className={`glass-btn modal-icon-btn ${isBookmarked ? 'is-bookmark-active' : ''}`}
-              onClick={() => onToggleBookmark(hospital)}
-              aria-label={isBookmarked ? '저장 해제' : '관심 병원 저장'}
-              title={isBookmarked ? '저장 해제' : '관심 병원 저장'}
-            >
-              <HeartIcon size={18} filled={isBookmarked} />
-            </button>
             <button
               type="button"
               className="glass-btn modal-icon-btn"

@@ -267,6 +267,16 @@ input:focus-visible {
   }
 }
 
+@keyframes scrollHintBounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+
 @keyframes skeletonShimmer {
   from {
     transform: translateX(-100%);

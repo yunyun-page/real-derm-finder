@@ -1,21 +1,17 @@
 import { type Hospital, sanitizePhoneForTel } from '@real-derm-finder/shared';
 import { formatDistance } from '../utils/location';
-import { HeartIcon, PhoneIcon } from './icons';
+import { PhoneIcon } from './icons';
 
 interface HospitalCardProps {
   hospital: Hospital;
   isSelected: boolean;
-  isBookmarked: boolean;
   onSelect: (hosp: Hospital) => void;
-  onToggleBookmark: (hosp: Hospital) => void;
 }
 
 export function HospitalCard({
   hospital,
   isSelected,
-  isBookmarked,
   onSelect,
-  onToggleBookmark,
 }: HospitalCardProps) {
   return (
     <article
@@ -34,19 +30,6 @@ export function HospitalCard({
             </span>
           )}
         </div>
-
-        <button
-          type="button"
-          className={`bookmark-icon-btn ${isBookmarked ? 'is-saved' : ''}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleBookmark(hospital);
-          }}
-          aria-label={isBookmarked ? `${hospital.name} 저장 해제` : `${hospital.name} 저장`}
-          title={isBookmarked ? '저장 해제' : '관심 병원 저장'}
-        >
-          <HeartIcon size={18} filled={isBookmarked} />
-        </button>
       </div>
 
       <h3 className="hospital-name">
