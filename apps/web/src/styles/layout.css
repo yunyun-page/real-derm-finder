@@ -1980,6 +1980,19 @@
     gap: 16px;
   }
 
+  .header-controls-row {
+    display: grid;
+    grid-template-columns: 423px minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
+  }
+
+  .location-bar,
+  .search-glass-box {
+    flex: initial;
+    min-width: 0;
+  }
+
   /* 데스크톱 헤더: 인증 배지·라벨·테마 세그먼트 노출 */
   .brand-group {
     gap: 12px;
