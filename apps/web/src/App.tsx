@@ -33,7 +33,6 @@ const FALLBACK_SNAPSHOT_DATE = '2026.11.03';
 
 const RECENT_SEARCH_KEY = 'rdf_recent_searches';
 const MAX_RECENT_SEARCHES = 5;
-const RECOMMENDED_REGIONS = ['서울 중구', '강남', '서초', '분당', '파주', '송파', '마포'];
 
 function loadRecentSearches(): string[] {
   try {
@@ -122,10 +121,10 @@ function getInitialDeepLinkHospitalId(): string | null {
 }
 
 export function App() {
-  const { isDark, themePreference, setThemePreference } = useTheme();
+  const { themePreference, setThemePreference } = useTheme();
   const { bookmarkedIds, isBookmarked, toggleBookmark, bookmarkCount } = useBookmarks();
   const { toastMessage, toastAction, toastKey, showToast, handleToastAction } = useToast();
-  const scrollProgressRef = useRef<HTMLDivElement>(null);
+  const listScrollRef = useRef<HTMLDivElement>(null);
 
   const [initialDeepLinkId] = useState<string | null>(getInitialDeepLinkHospitalId);
   const [fallbackHospitals, setFallbackHospitals] = useState<Hospital[]>([]);
@@ -153,49 +152,6 @@ export function App() {
   const [dataUpdatedAt, setDataUpdatedAt] = useState<string | null>(null);
   const [isFallbackData, setIsFallbackData] = useState<boolean>(false);
   const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_RADIUS_KM);
-
-  useEffect(() => {
-    const progress = scrollProgressRef.current;
-    if (!progress) return;
-
-    let frameId: number | null = null;
-    let lastProgress = -1;
-
-    const updateProgress = () => {
-      if (frameId !== null) return;
-
-      frameId = window.requestAnimationFrame(() => {
-        frameId = null;
-
-        const root = document.documentElement;
-        const maxScroll = root.scrollHeight - root.clientHeight;
-        if (maxScroll <= 0) {
-          progress.style.visibility = 'hidden';
-          progress.style.setProperty('--scroll-progress', '0');
-          lastProgress = 0;
-          return;
-        }
-
-        const scrollPosition = Math.max(window.scrollY, root.scrollTop, document.body.scrollTop);
-        const ratio = maxScroll - scrollPosition <= 1 ? 1 : Math.min(Math.max(scrollPosition / maxScroll, 0), 1);
-        progress.style.visibility = 'visible';
-        if (ratio !== lastProgress) {
-          progress.style.setProperty('--scroll-progress', String(ratio));
-          lastProgress = ratio;
-        }
-      });
-    };
-
-    updateProgress();
-    window.addEventListener('scroll', updateProgress, { passive: true });
-    window.addEventListener('resize', updateProgress);
-
-    return () => {
-      window.removeEventListener('scroll', updateProgress);
-      window.removeEventListener('resize', updateProgress);
-      if (frameId !== null) window.cancelAnimationFrame(frameId);
-    };
-  }, []);
 
   const requestIdRef = useRef<number>(0);
   const locationRequestIdRef = useRef<number>(0);
@@ -593,16 +549,18 @@ export function App() {
     setSelectedHospital(hosp);
   }, []);
 
-  // 목록 ↔ 지도 전환 시 목록 스크롤 위치를 저장/복원합니다.
+  // 목록 ↔ 지도 전환 시 목록 컨테이너 스크롤 위치를 저장/복원합니다.
   const handleViewModeChange = useCallback(
     (mode: ViewMode) => {
       if (mode === 'map' && viewMode === 'list') {
-        listScrollYRef.current = window.scrollY;
+        listScrollYRef.current = listScrollRef.current?.scrollTop ?? 0;
       }
       setViewMode(mode);
       if (mode === 'list' && viewMode === 'map') {
         window.requestAnimationFrame(() => {
-          window.scrollTo({ top: listScrollYRef.current, behavior: 'auto' });
+          if (listScrollRef.current) {
+            listScrollRef.current.scrollTop = listScrollYRef.current;
+          }
         });
       }
     },
@@ -736,7 +694,7 @@ export function App() {
     return sortHospitals(searchList, sortOption);
   }, [bookmarkedIds, hospitals, fallbackHospitals, radiusKm, deferredSearchQuery, showBookmarksOnly, sortOption, userCoords]);
 
-  // 검색 조건이 바뀌면 페이지네이션을 초기화합니다. (렌더 중 리셋 패턴)
+  // 검색 조건이 바뀌면 페이지네이션과 목록 스크롤을 초기화합니다.
   const criteriaKey = `${deferredSearchQuery}|${sortOption}|${radiusKm}|${showBookmarksOnly}|${userCoords.lat},${userCoords.lng}`;
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [prevCriteriaKey, setPrevCriteriaKey] = useState(criteriaKey);
@@ -744,6 +702,9 @@ export function App() {
     setPrevCriteriaKey(criteriaKey);
     setVisibleCount(PAGE_SIZE);
   }
+  useEffect(() => {
+    listScrollRef.current?.scrollTo({ top: 0 });
+  }, [criteriaKey]);
   const visibleHospitals = filteredHospitals.slice(0, visibleCount);
 
   return (
@@ -751,13 +712,11 @@ export function App() {
       <AmbientBackground />
 
       <div className="app-shell">
-        <div className="page-scroll-progress" aria-hidden="true" ref={scrollProgressRef} />
         <div className="app-container">
           <Header
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             recentSearches={recentSearches}
-            recommendedRegions={RECOMMENDED_REGIONS}
             onClearRecentSearches={handleClearRecentSearches}
             locationName={locationName}
             isLocating={isLocating}
@@ -766,45 +725,10 @@ export function App() {
             onViewModeChange={handleViewModeChange}
             themePreference={themePreference}
             onThemePreferenceChange={setThemePreference}
-            isDark={isDark}
           />
 
           <main className={`workspace-grid is-view-${viewMode}`}>
             <section className="list-column" aria-label="피부과 전문의 병원 목록">
-              {/* 실시간 심평원 연결 지연 시 내장 데이터 사용 안내 */}
-              {isFallbackData && !showBookmarksOnly && (
-                <div className="glass-panel data-notice" role="status">
-                  <span className="data-notice-text">
-                    실시간 심평원 연결이 지연되어 {FALLBACK_SNAPSHOT_DATE} 기준 내장 데이터를 표시하고 있습니다.
-                  </span>
-                  <button
-                    type="button"
-                    className="glass-btn-primary data-notice-retry"
-                    onClick={handleRetryLoad}
-                  >
-                    다시 시도
-                  </button>
-                </div>
-              )}
-
-              {/* 위치 미확정/권한 거부 시 기준 좌표와 다음 행동을 지속적으로 안내합니다. */}
-              {!hasLocationFix && !isLocating && (
-                <div className="glass-panel data-notice location-notice" role="status">
-                  <span className="data-notice-text">
-                    {locationDenied
-                      ? '위치 권한이 없어 서울 중구 기준으로 거리를 표시합니다. 위치를 허용하면 내 주변 순서로 자동 정렬됩니다.'
-                      : '위치가 아직 설정되지 않아 서울 중구 기준으로 거리를 표시합니다. 위치 재설정 또는 지역명 검색을 이용해 보세요.'}
-                  </span>
-                  <button
-                    type="button"
-                    className="glass-btn-primary data-notice-retry"
-                    onClick={handleRefreshLocation}
-                  >
-                    위치 재설정
-                  </button>
-                </div>
-              )}
-
               <FilterBar
                 resultCount={filteredHospitals.length}
                 searchQuery={searchQuery}
@@ -893,7 +817,47 @@ export function App() {
                 </div>
               )}
 
-              <div id="panel-list" role="tabpanel" aria-labelledby="tab-list" tabIndex={0}>
+              <div
+                id="panel-list"
+                ref={listScrollRef}
+                className="list-scroll-area"
+                role="tabpanel"
+                aria-labelledby="tab-list"
+                tabIndex={0}
+              >
+              {/* 실시간 심평원 연결 지연 시 내장 데이터 사용 안내 */}
+              {isFallbackData && !showBookmarksOnly && (
+                <div className="glass-panel data-notice" role="status">
+                  <span className="data-notice-text">
+                    실시간 심평원 연결이 지연되어 {FALLBACK_SNAPSHOT_DATE} 기준 내장 데이터를 표시하고 있습니다.
+                  </span>
+                  <button
+                    type="button"
+                    className="glass-btn-primary data-notice-retry"
+                    onClick={handleRetryLoad}
+                  >
+                    다시 시도
+                  </button>
+                </div>
+              )}
+
+              {/* 위치 미확정/권한 거부 시 기준 좌표와 다음 행동을 지속적으로 안내합니다. */}
+              {!hasLocationFix && !isLocating && (
+                <div className="glass-panel data-notice location-notice" role="status">
+                  <span className="data-notice-text">
+                    {locationDenied
+                      ? '위치 권한이 없어 서울 중구 기준으로 거리를 표시합니다. 위치를 허용하면 내 주변 순서로 자동 정렬됩니다.'
+                      : '위치가 아직 설정되지 않아 서울 중구 기준으로 거리를 표시합니다. 위치 재설정 또는 지역명 검색을 이용해 보세요.'}
+                  </span>
+                  <button
+                    type="button"
+                    className="glass-btn-primary data-notice-retry"
+                    onClick={handleRefreshLocation}
+                  >
+                    위치 재설정
+                  </button>
+                </div>
+              )}
               {isLoadingHospitals && !showBookmarksOnly ? (
                 <div className="hospital-list" aria-busy="true" aria-label="병원 목록 불러오는 중">
                   <HospitalCardSkeleton />
@@ -951,18 +915,6 @@ export function App() {
                       >
                         검색어 초기화
                       </button>
-                      <div className="empty-state-regions" aria-label="추천 지역">
-                        {RECOMMENDED_REGIONS.map((region) => (
-                          <button
-                            key={region}
-                            type="button"
-                            className="glass-btn suggestion-chip"
-                            onClick={() => setSearchQuery(region)}
-                          >
-                            {region}
-                          </button>
-                        ))}
-                      </div>
                     </>
                   ) : (
                     <>
@@ -1014,10 +966,33 @@ export function App() {
                   병원 더 보기 ({filteredHospitals.length - visibleCount}곳 남음)
                 </button>
               )}
+
+              <footer className="app-footer">
+                <div className="glass-panel footer-glass-box">
+                  <p className="footer-lead">
+                    본 서비스는 건강보험심사평가원 병원정보서비스 공공데이터를 기반으로 제공됩니다.
+                  </p>
+                  <p className="footer-sub">
+                    의료법 제56조를 준수하며, 환자 유인·알선이나 특정 병원 광고 수수료를 수취하지 않습니다.
+                  </p>
+                  <p className="footer-data-meta">
+                    {(() => {
+                      const formattedDateTime = formatUpdatedDateTimeKst(dataUpdatedAt);
+                      if (formattedDateTime) {
+                        return `데이터 기준: 심평원 실시간 캐시 · 마지막 갱신 ${formattedDateTime} (KST)`;
+                      }
+                      if (isFallbackData) {
+                        return `데이터 기준: 내장 데이터 (${FALLBACK_SNAPSHOT_DATE} 기준)`;
+                      }
+                      return '데이터 기준: 갱신 정보 확인 중...';
+                    })()}
+                  </p>
+                </div>
+              </footer>
               </div>
             </section>
 
-            {/* 데스크톱 스플릿 우측 sticky 지도 패널 */}
+            {/* 데스크톱 스플릿 우측 지도 패널 */}
             <aside className="map-column" aria-label="주변 피부과 지도">
               <div className="map-sticky-inner">
                 <InteractiveMap
@@ -1033,29 +1008,6 @@ export function App() {
             </aside>
           </main>
         </div>
-
-        <footer className="app-footer">
-          <div className="glass-panel footer-glass-box">
-            <p className="footer-lead">
-              본 서비스는 건강보험심사평가원 병원정보서비스 공공데이터를 기반으로 제공됩니다.
-            </p>
-            <p className="footer-sub">
-              의료법 제56조를 준수하며, 환자 유인·알선이나 특정 병원 광고 수수료를 수취하지 않습니다.
-            </p>
-            <p className="footer-data-meta">
-              {(() => {
-                const formattedDateTime = formatUpdatedDateTimeKst(dataUpdatedAt);
-                if (formattedDateTime) {
-                  return `데이터 기준: 심평원 실시간 캐시 · 마지막 갱신 ${formattedDateTime} (KST)`;
-                }
-                if (isFallbackData) {
-                  return `데이터 기준: 내장 데이터 (${FALLBACK_SNAPSHOT_DATE} 기준)`;
-                }
-                return '데이터 기준: 갱신 정보 확인 중...';
-              })()}
-            </p>
-          </div>
-        </footer>
 
         {toastMessage && (
           <div

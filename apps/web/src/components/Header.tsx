@@ -1,7 +1,8 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { ViewMode } from '@real-derm-finder/shared';
 import {
   ArrowRightIcon,
+  ClockIcon,
   CloseIcon,
   ListIcon,
   MapIcon,
@@ -18,7 +19,6 @@ interface HeaderProps {
   searchQuery: string;
   onSearchChange: (value: string) => void;
   recentSearches?: string[];
-  recommendedRegions?: string[];
   onClearRecentSearches?: () => void;
   locationName: string;
   isLocating: boolean;
@@ -27,7 +27,6 @@ interface HeaderProps {
   onViewModeChange: (mode: ViewMode) => void;
   themePreference: ThemePreference;
   onThemePreferenceChange: (preference: ThemePreference) => void;
-  isDark: boolean;
 }
 
 const THEME_LABELS: Record<ThemePreference, string> = {
@@ -52,7 +51,6 @@ export function Header({
   searchQuery,
   onSearchChange,
   recentSearches = [],
-  recommendedRegions = [],
   onClearRecentSearches,
   locationName,
   isLocating,
@@ -61,7 +59,6 @@ export function Header({
   onViewModeChange,
   themePreference,
   onThemePreferenceChange,
-  isDark,
 }: HeaderProps) {
   const ThemeIcon =
     themePreference === 'system' ? MonitorIcon : themePreference === 'light' ? SunIcon : MoonIcon;
@@ -69,6 +66,9 @@ export function Header({
   const themeControlLabel = `현재 테마: ${THEME_LABELS[themePreference]}. 다음 테마: ${THEME_LABELS[nextThemePreference]}`;
   const listTabRef = useRef<HTMLButtonElement>(null);
   const mapTabRef = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const showRecentSearches = isSearchFocused && !searchQuery.trim() && recentSearches.length > 0;
 
   // 탭 패턴: 선택된 탭만 Tab 순서에 포함하고, 화살표 키로 탭을 전환합니다.
   const handleTabKeyDown = (e: React.KeyboardEvent) => {
@@ -111,7 +111,7 @@ export function Header({
           </a>
           <span className="hub-logo-separator" aria-hidden="true" />
           <img
-            src={isDark ? '/favicon-dark.svg' : '/favicon-light.svg'}
+            src="/logo.svg"
             alt=""
             width={32}
             height={32}
@@ -230,90 +230,98 @@ export function Header({
           </button>
         </div>
 
-        <form
-          className="search-glass-box"
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.blur();
+        <div
+          className="search-box-wrap"
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              setIsSearchFocused(false);
+            }
           }}
         >
-          <span className="search-icon">
-            <SearchIcon size={18} />
-          </span>
-          <input
-            type="text"
-            maxLength={50}
-            className="search-glass-input"
-            placeholder="병원명·지역·도로명 검색"
-            aria-label="피부과 전문의 병원 또는 지역 검색"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-          />
-          {searchQuery ? (
-            <button
-              type="button"
-              className="search-clear-btn"
-              onClick={() => onSearchChange('')}
-              aria-label="검색어 지우기"
-            >
-              <CloseIcon size={16} />
-            </button>
-          ) : (
-            <button type="submit" className="search-submit-btn" aria-label="검색">
-              <ArrowRightIcon size={18} />
-            </button>
-          )}
-        </form>
-      </div>
+          <form
+            className="search-glass-box"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              searchInputRef.current?.blur();
+            }}
+          >
+            <span className="search-icon">
+              <SearchIcon size={18} />
+            </span>
+            <input
+              ref={searchInputRef}
+              type="text"
+              maxLength={50}
+              className="search-glass-input"
+              placeholder="병원명·지역·도로명 검색"
+              aria-label="피부과 전문의 병원 또는 지역 검색"
+              autoComplete="off"
+              value={searchQuery}
+              onFocus={() => setIsSearchFocused(true)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setIsSearchFocused(false);
+              }}
+              onChange={(e) => onSearchChange(e.target.value)}
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                className="search-clear-btn"
+                onClick={() => {
+                  onSearchChange('');
+                  searchInputRef.current?.focus();
+                }}
+                aria-label="검색어 지우기"
+              >
+                <CloseIcon size={16} />
+              </button>
+            ) : (
+              <button type="submit" className="search-submit-btn" aria-label="검색">
+                <ArrowRightIcon size={18} />
+              </button>
+            )}
+          </form>
 
-      {!searchQuery.trim() && (recentSearches.length > 0 || recommendedRegions.length > 0) && (
-        <div className="search-suggestions" aria-label="추천 검색어">
-          {recentSearches.length > 0 && (
-            <div className="search-suggestions-row">
-              <span className="search-suggestions-label">최근 검색</span>
-              {recentSearches.map((term) => (
-                <button
-                  key={`recent-${term}`}
-                  type="button"
-                  className="glass-btn suggestion-chip"
-                  onClick={() => onSearchChange(term)}
-                >
-                  {term}
-                </button>
-              ))}
-              {onClearRecentSearches && (
-                <button
-                  type="button"
-                  className="glass-btn suggestion-chip suggestion-chip-clear"
-                  onClick={onClearRecentSearches}
-                >
-                  최근 검색 지우기
-                </button>
-              )}
-            </div>
-          )}
-          {recommendedRegions.length > 0 && (
-            <div className="search-suggestions-row">
-              <span className="search-suggestions-label">추천 지역</span>
-              {recommendedRegions.map((region) => {
-                const isCurrent = !isLocating && locationName.includes(region);
-                return (
+          {showRecentSearches && (
+            <div className="search-recent-panel glass-panel-strong" aria-label="최근 검색어">
+              <div className="search-recent-header">
+                <span className="search-recent-title">최근 검색</span>
+                {onClearRecentSearches && (
                   <button
-                    key={`region-${region}`}
                     type="button"
-                    className={`glass-btn suggestion-chip ${isCurrent ? 'is-current' : ''}`}
-                    aria-current={isCurrent ? 'true' : undefined}
-                    onClick={() => onSearchChange(region)}
+                    className="search-recent-clear"
+                    onClick={() => {
+                      onClearRecentSearches?.();
+                      searchInputRef.current?.focus();
+                    }}
                   >
-                    {region}
+                    전체 삭제
                   </button>
-                );
-              })}
+                )}
+              </div>
+              <ul className="search-recent-list">
+                {recentSearches.map((term) => (
+                  <li key={term}>
+                    <button
+                      type="button"
+                      className="search-recent-item"
+                      onClick={() => {
+                        onSearchChange(term);
+                        searchInputRef.current?.focus();
+                        setIsSearchFocused(false);
+                      }}
+                    >
+                      <ClockIcon size={16} />
+                      <span>{term}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </div>
-      )}
+      </div>
     </header>
   );
 }

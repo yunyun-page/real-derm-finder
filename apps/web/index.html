@@ -36,11 +36,6 @@
               : preference;
           document.documentElement.setAttribute('data-theme', theme);
           document.documentElement.style.colorScheme = theme;
-
-          var favicon = document.getElementById('app-favicon');
-          if (favicon) {
-            favicon.href = theme === 'dark' ? '/favicon-dark.svg' : '/favicon-light.svg';
-          }
         } catch (error) {
           // localStorage 접근 불가(시크릿 모드 등) 시 useTheme()가 기본값으로 처리합니다.
         }

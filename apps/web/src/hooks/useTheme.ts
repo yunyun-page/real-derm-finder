@@ -43,12 +43,6 @@ export function useTheme() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.style.colorScheme = theme;
-
-    const faviconEl = document.getElementById('app-favicon') as HTMLLinkElement | null;
-    if (faviconEl) {
-      faviconEl.type = 'image/svg+xml';
-      faviconEl.href = theme === 'dark' ? '/favicon-dark.svg' : '/favicon-light.svg';
-    }
   }, [theme]);
 
   const setThemePreference = useCallback((nextPreference: ThemePreference) => {

@@ -8,21 +8,17 @@
 }
 
 html {
+  height: 100dvh;
+  overflow: hidden;
   background-color: var(--color-bg-base);
   color: var(--color-text-default);
-  scroll-behavior: smooth;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-html::-webkit-scrollbar {
-  display: none;
 }
 
 body {
   margin: 0;
   min-width: 320px;
-  min-height: 100dvh;
+  height: 100dvh;
+  overflow: hidden;
   font-family:
     "Noto Sans KR",
     -apple-system,
@@ -38,7 +34,11 @@ body {
   letter-spacing: 0;
   background-color: var(--color-bg-base);
   color: var(--color-text-default);
-  overflow-x: hidden;
+}
+
+#root {
+  height: 100%;
+  overflow: hidden;
 }
 
 button,
