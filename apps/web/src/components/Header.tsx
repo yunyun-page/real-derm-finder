@@ -223,7 +223,7 @@ export function Header({
             type="text"
             maxLength={50}
             className="search-glass-input"
-            placeholder="병원명, 지역(강남·분당) 또는 도로명 검색"
+            placeholder="병원명·지역·도로명 검색"
             aria-label="피부과 전문의 병원 또는 지역 검색"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
