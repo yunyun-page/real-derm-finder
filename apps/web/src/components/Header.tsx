@@ -10,7 +10,6 @@ import {
   MoonIcon,
   RefreshIcon,
   SearchIcon,
-  ShieldCheckIcon,
   SunIcon,
 } from './icons';
 import type { ThemePreference } from '../hooks/useTheme';
@@ -28,6 +27,7 @@ interface HeaderProps {
   onViewModeChange: (mode: ViewMode) => void;
   themePreference: ThemePreference;
   onThemePreferenceChange: (preference: ThemePreference) => void;
+  isDark: boolean;
 }
 
 const THEME_LABELS: Record<ThemePreference, string> = {
@@ -61,6 +61,7 @@ export function Header({
   onViewModeChange,
   themePreference,
   onThemePreferenceChange,
+  isDark,
 }: HeaderProps) {
   const ThemeIcon =
     themePreference === 'system' ? MonitorIcon : themePreference === 'light' ? SunIcon : MoonIcon;
@@ -109,9 +110,14 @@ export function Header({
             />
           </a>
           <span className="hub-logo-separator" aria-hidden="true" />
-          <span className="brand-icon-box" aria-hidden="true">
-            <ShieldCheckIcon size={20} />
-          </span>
+          <img
+            src={isDark ? '/favicon-dark.svg' : '/favicon-light.svg'}
+            alt=""
+            width={32}
+            height={32}
+            className="brand-logo-img"
+            draggable={false}
+          />
           <div className="brand-text-group">
             <h1 className="brand-heading">
               <a href="/" className="brand-link" draggable={false}>

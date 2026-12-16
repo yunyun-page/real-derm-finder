@@ -20,7 +20,7 @@
     />
     <meta property="og:image" content="https://derm.yunyun.page/app-icon.png" />
     <meta property="og:locale" content="ko_KR" />
-    <link id="app-favicon" rel="icon" type="image/png" href="/app-icon-light.png" />
+    <link id="app-favicon" rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
       // 첫 페인트 이전에 테마를 적용해 라이트 → 다크 플래시(FOUC)를 방지합니다.
       // useTheme()의 STORAGE_KEY('rdf_theme') 및 판정 로직과 동일하게 유지해야 합니다.
@@ -39,7 +39,7 @@
 
           var favicon = document.getElementById('app-favicon');
           if (favicon) {
-            favicon.href = theme === 'dark' ? '/app-icon-dark.png' : '/app-icon-light.png';
+            favicon.href = theme === 'dark' ? '/favicon-dark.svg' : '/favicon-light.svg';
           }
         } catch (error) {
           // localStorage 접근 불가(시크릿 모드 등) 시 useTheme()가 기본값으로 처리합니다.

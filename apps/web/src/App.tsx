@@ -122,7 +122,7 @@ function getInitialDeepLinkHospitalId(): string | null {
 }
 
 export function App() {
-  const { themePreference, setThemePreference } = useTheme();
+  const { isDark, themePreference, setThemePreference } = useTheme();
   const { bookmarkedIds, isBookmarked, toggleBookmark, bookmarkCount } = useBookmarks();
   const { toastMessage, toastAction, toastKey, showToast, handleToastAction } = useToast();
   const scrollProgressRef = useRef<HTMLDivElement>(null);
@@ -766,6 +766,7 @@ export function App() {
             onViewModeChange={handleViewModeChange}
             themePreference={themePreference}
             onThemePreferenceChange={setThemePreference}
+            isDark={isDark}
           />
 
           <main className={`workspace-grid is-view-${viewMode}`}>

@@ -46,7 +46,8 @@ export function useTheme() {
 
     const faviconEl = document.getElementById('app-favicon') as HTMLLinkElement | null;
     if (faviconEl) {
-      faviconEl.href = theme === 'dark' ? '/app-icon-dark.png' : '/app-icon-light.png';
+      faviconEl.type = 'image/svg+xml';
+      faviconEl.href = theme === 'dark' ? '/favicon-dark.svg' : '/favicon-light.svg';
     }
   }, [theme]);
 
