@@ -53,5 +53,4 @@ jobs:
             echo "::error::secrets.ALLOWED_ORIGINS must be set"
             exit 1
           fi
-          npm run build
           npx wrangler deploy --var ALLOWED_ORIGINS:"$ALLOWED_ORIGINS"
