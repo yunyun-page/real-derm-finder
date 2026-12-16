@@ -223,7 +223,7 @@ export function Header({
             type="text"
             maxLength={50}
             className="search-glass-input"
-            placeholder="병원명, 지역명(강남, 분당, 파주) 또는 도로명 검색"
+            placeholder="병원명, 지역(강남·분당) 또는 도로명 검색"
             aria-label="피부과 전문의 병원 또는 지역 검색"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
@@ -248,7 +248,7 @@ export function Header({
       {!searchQuery.trim() && (recentSearches.length > 0 || recommendedRegions.length > 0) && (
         <div className="search-suggestions" aria-label="추천 검색어">
           {recentSearches.length > 0 && (
-            <>
+            <div className="search-suggestions-row">
               <span className="search-suggestions-label">최근 검색</span>
               {recentSearches.map((term) => (
                 <button
@@ -269,23 +269,26 @@ export function Header({
                   최근 검색 지우기
                 </button>
               )}
-            </>
+            </div>
           )}
           {recommendedRegions.length > 0 && (
-            <>
+            <div className="search-suggestions-row">
               <span className="search-suggestions-label">추천 지역</span>
-              {recommendedRegions.map((region) => (
-                <button
-                  key={`region-${region}`}
-                  type="button"
-                  className={`glass-btn suggestion-chip ${region === '서울 중구' ? 'is-current' : ''}`}
-                  aria-current={region === '서울 중구' ? 'true' : undefined}
-                  onClick={() => onSearchChange(region)}
-                >
-                  {region}
-                </button>
-              ))}
-            </>
+              {recommendedRegions.map((region) => {
+                const isCurrent = !isLocating && locationName.includes(region);
+                return (
+                  <button
+                    key={`region-${region}`}
+                    type="button"
+                    className={`glass-btn suggestion-chip ${isCurrent ? 'is-current' : ''}`}
+                    aria-current={isCurrent ? 'true' : undefined}
+                    onClick={() => onSearchChange(region)}
+                  >
+                    {region}
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
       )}

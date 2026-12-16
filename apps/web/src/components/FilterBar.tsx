@@ -244,6 +244,7 @@ export function FilterBar({
                   {!isCustomInputMode ? (
                     <button
                       type="button"
+                      role="menuitem"
                       className={`dropdown-item ${![3, 5, 10].includes(radiusKm) ? 'is-selected' : ''}`}
                       onClick={() => {
                         setIsCustomInputMode(true);
@@ -334,8 +335,7 @@ export function FilterBar({
               <div
                 ref={sortMenuRef}
                 id="sort-menu"
-                className="dropdown-menu glass-panel-strong"
-                style={{ minWidth: '232px' }}
+                className="dropdown-menu dropdown-menu-sort glass-panel-strong"
                 role="menu"
                 aria-label="정렬 기준"
                 onKeyDown={handleMenuKeyDown}

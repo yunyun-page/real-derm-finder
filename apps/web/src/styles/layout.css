@@ -195,8 +195,8 @@
 /* 모바일 테마 토글 (데스크톱 세그먼트는 1024px 이상에서 노출) */
 .theme-toggle-btn {
   display: inline-flex;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   align-items: center;
   justify-content: center;
   padding: 0;
@@ -236,7 +236,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 36px;
+  min-height: 40px;
   padding: 4px 12px;
   border: none;
   border-radius: var(--radius-badge);
@@ -313,8 +313,8 @@
 }
 
 .location-reset-btn {
-  min-height: 36px;
-  padding: 0 4px;
+  min-height: 40px;
+  padding: 0 8px;
   border: none;
   border-radius: var(--radius-control);
   background: transparent;
@@ -359,7 +359,7 @@
   gap: 8px;
   margin: 0;
   min-height: 44px;
-  padding: 8px 12px;
+  padding: 4px 8px 4px 12px;
   border-radius: var(--radius-control);
   background: var(--glass-input-bg);
   border: 1px solid var(--glass-input-border);
@@ -390,8 +390,8 @@
 
 .search-clear-btn,
 .search-submit-btn {
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 40px;
+  min-height: 40px;
   border: none;
   border-radius: var(--radius-control);
   background: transparent;
@@ -486,9 +486,9 @@
 }
 
 .bookmark-icon-btn.mobile-map-sheet-bookmark {
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
 }
 
 .mobile-map-sheet-info {
@@ -640,6 +640,10 @@
   flex-direction: column;
   gap: 4px;
   animation: fadeScaleIn 0.16s ease-out;
+}
+
+.dropdown-menu-sort {
+  min-width: 232px;
 }
 
 .dropdown-item {
@@ -1043,7 +1047,7 @@
 }
 
 .data-notice-retry {
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 12px;
   font-size: 13px;
   flex-shrink: 0;
@@ -1063,6 +1067,12 @@
 /* 최근 검색어 · 추천 지역 칩 */
 .search-suggestions {
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.search-suggestions-row {
+  display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
@@ -1077,8 +1087,8 @@
 }
 
 .suggestion-chip {
-  min-height: 36px;
-  padding: 4px 8px;
+  min-height: 40px;
+  padding: 6px 10px;
   border-radius: var(--radius-badge);
   font-size: 12px;
   font-weight: 600;
@@ -1205,9 +1215,9 @@
 }
 
 .map-ctrl-btn {
-  width: 36px;
-  height: 36px;
-  min-height: 36px;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
   padding: 0;
   border: none;
   border-radius: var(--radius-badge);
@@ -1252,10 +1262,33 @@
 .derm-pin-wrapper {
   background: transparent;
   border: none;
+  overflow: visible;
+}
+
+.derm-pin-wrapper--compact {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.derm-pin-compact {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--brand-primary);
+  border: 2px solid var(--surface-lowest);
+  box-shadow: var(--glass-shadow);
+  transition: transform 0.12s ease-out;
+}
+
+.derm-pin-wrapper--compact:hover .derm-pin-compact {
+  transform: scale(1.22);
 }
 
 .derm-pin {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1270,7 +1303,8 @@
   white-space: nowrap;
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
-  transform: translate(-50%, -100%);
+  transform: translateX(-50%);
+  transform-origin: bottom center;
   transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
 }
 
@@ -1297,6 +1331,29 @@
   border-top: 6px solid var(--glass-border);
 }
 
+.derm-pin--align-left {
+  left: 8px;
+  transform: none;
+  transform-origin: bottom left;
+}
+
+.derm-pin--align-left::after {
+  left: 12px;
+}
+
+.derm-pin--align-right {
+  left: auto;
+  right: 8px;
+  transform: none;
+  transform-origin: bottom right;
+}
+
+.derm-pin--align-right::after {
+  left: auto;
+  right: 12px;
+  transform: translateX(50%);
+}
+
 .derm-pin-label {
   display: block;
   max-width: 132px;
@@ -1310,8 +1367,13 @@
   color: var(--color-on-primary);
   border-color: var(--brand-primary);
   box-shadow: var(--glass-shadow-hover);
-  transform: translate(-50%, -100%) scale(1.06);
+  transform: translateX(-50%) scale(1.04);
   z-index: 100;
+}
+
+.derm-pin--selected.derm-pin--align-left,
+.derm-pin--selected.derm-pin--align-right {
+  transform: scale(1.04);
 }
 
 .derm-pin--selected::before {
@@ -1336,7 +1398,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transform: translate(-50%, -50%);
 }
 
 .user-beacon-dot {
@@ -1701,7 +1762,7 @@
 
 .glass-toast-action {
   flex-shrink: 0;
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 12px;
   border: 1px solid currentColor;
   border-radius: var(--radius-badge);
@@ -1724,6 +1785,28 @@
 @media (max-width: 520px) {
   .header-top-row {
     flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .filter-bar .dropdown-anchor {
+    position: static;
+  }
+
+  .filter-bar .dropdown-menu,
+  .filter-bar .dropdown-menu-sort {
+    left: 12px;
+    right: 12px;
+    top: calc(100% + 6px);
+    min-width: 0;
+    width: auto;
+    max-width: calc(100% - 24px);
+  }
+}
+
+@media (max-width: 360px) {
+  .map-link-row {
+    flex-direction: column;
   }
 }
 
