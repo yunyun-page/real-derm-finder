@@ -93,6 +93,22 @@ export function Header({
     <header className="glass-header glass-panel">
       <div className="header-top-row">
         <div className="brand-group">
+          <a
+            href="https://yunyun.page"
+            aria-label="윤윤 서비스 허브로 이동"
+            className="hub-logo-link"
+            draggable={false}
+          >
+            <img
+              src="https://yunyun.page/logo-mark.svg"
+              alt=""
+              width={32}
+              height={32}
+              className="hub-logo-img"
+              draggable={false}
+            />
+          </a>
+          <span className="hub-logo-separator" aria-hidden="true" />
           <span className="brand-icon-box" aria-hidden="true">
             <ShieldCheckIcon size={20} />
           </span>
