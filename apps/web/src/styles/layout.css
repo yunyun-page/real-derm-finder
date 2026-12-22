@@ -1,9 +1,10 @@
-/* 앱 전체 쉘 (뷰포트 고정 논스크롤 레이아웃) */
+/* 앱 전체 쉘 (기본 문서 스크롤, 데스크톱 스플릿은 1024x600 이상에서 적용) */
 .app-shell {
   position: relative;
   z-index: 1;
-  height: 100dvh;
-  overflow: hidden;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
 }
@@ -15,7 +16,7 @@
   padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 12px) 16px;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -23,7 +24,6 @@
 
 /* 헤더 패널 */
 .glass-header {
-  flex-shrink: 0;
   border-radius: var(--radius-panel);
   padding: 12px;
   display: flex;
@@ -33,6 +33,7 @@
 
 .header-top-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
@@ -117,9 +118,11 @@
 
 .brand-link {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  min-height: 24px;
   border-radius: var(--radius-badge);
   color: inherit;
   text-decoration: none;
@@ -127,14 +130,11 @@
 
 .brand-title {
   min-width: 0;
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 700;
   color: var(--color-text-strong);
   letter-spacing: -0.2px;
-  line-height: 26px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.44;
 }
 
 /* 심평원 인증 배지 (데스크톱 헤더에서만 노출) */
@@ -145,21 +145,17 @@
   border-radius: var(--radius-badge);
   background: var(--glass-badge-bg);
   color: var(--glass-badge-text);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  line-height: 16px;
-  white-space: nowrap;
+  line-height: 1.33;
   flex-shrink: 0;
 }
 
 .brand-subtitle {
   margin: 0;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--text-sm);
+  line-height: 1.5;
   color: var(--color-text-subtle);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .brand-subtitle-desktop {
@@ -177,6 +173,7 @@
 /* 모바일 목록/지도 세그먼트 토글 */
 .view-segment {
   display: flex;
+  flex-wrap: wrap;
   width: 100%;
   padding: 4px;
   gap: 4px;
@@ -186,7 +183,7 @@
 }
 
 .view-segment-btn {
-  flex: 1;
+  flex: 1 1 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -197,8 +194,9 @@
   border-radius: var(--radius-badge);
   background: transparent;
   color: var(--color-text-subtle);
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 600;
+  line-height: 1.35;
   cursor: pointer;
   transition: all 0.12s ease-out;
 }
@@ -241,6 +239,7 @@
 
 .theme-segment {
   display: none;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   padding: 4px;
@@ -260,9 +259,9 @@
   border-radius: var(--radius-badge);
   background: transparent;
   color: var(--color-text-subtle);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  line-height: 16px;
+  line-height: 1.33;
   cursor: pointer;
   transition: all 0.12s ease-out;
 }
@@ -281,9 +280,10 @@
 
 .location-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
   padding: 8px 12px;
   border-radius: var(--radius-control);
   background: var(--glass-bg-subtle);
@@ -309,21 +309,20 @@
 /* "현재 위치" 라벨은 데스크톱에서만 노출 (모바일은 값만 표시) */
 .location-label {
   display: none;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  line-height: 16px;
+  line-height: 1.33;
   color: var(--color-text-default);
   flex-shrink: 0;
 }
 
 .location-value {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 400;
-  line-height: 18px;
+  line-height: 1.5;
   color: var(--color-text-subtle);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .location-value.is-locating {
@@ -337,9 +336,9 @@
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--brand-primary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  line-height: 16px;
+  line-height: 1.33;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -395,9 +394,9 @@
   border: none;
   background: transparent;
   color: var(--color-text-strong);
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 400;
-  line-height: 20px;
+  line-height: 1.43;
   padding: 4px 0;
   outline: none;
 }
@@ -431,14 +430,14 @@
   background: var(--glass-bg-hover);
 }
 
-/* 메인 워크스페이스 (모바일 1컬럼 -> 데스크톱 2컬럼 스플릿, 내부 스크롤) */
+/* 메인 워크스페이스 (기본 1컬럼 문서 스크롤 -> 데스크톱 1024x600 이상 2컬럼 스플릿) */
 .workspace-grid {
   display: flex;
   flex-direction: column;
   gap: 12px;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow-x: clip;
 }
 
 .list-column {
@@ -453,22 +452,15 @@
 .list-scroll-area {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
+  overflow-y: visible;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding-right: 2px;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
 }
 
-.list-scroll-area::-webkit-scrollbar {
-  display: none;
-}
-
-/* 병원 리스트 스크롤 안내 (스크롤바 대신 하단 페이드 + 힌트) */
+/* 병원 리스트 스크롤 안내 (문서 스크롤에서는 fixed, 데스크톱 스플릿에서는 absolute) */
 .list-scroll-shell {
   position: relative;
   flex: 1;
@@ -478,10 +470,11 @@
 }
 
 .list-scroll-fade {
-  position: absolute;
+  position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
+  z-index: 4;
   height: 72px;
   pointer-events: none;
   background: linear-gradient(to top, var(--color-bg-base) 8%, transparent 100%);
@@ -489,7 +482,7 @@
 }
 
 .scroll-hint {
-  position: absolute;
+  position: fixed;
   left: 50%;
   bottom: 14px;
   transform: translateX(-50%);
@@ -498,16 +491,16 @@
   align-items: center;
   gap: 6px;
   min-height: 34px;
-  padding: 0 14px;
+  padding: 4px 14px;
   border: 1px solid var(--glass-border);
   border-radius: 9999px;
   background: var(--glass-bg-strong);
   box-shadow: var(--glass-shadow);
   color: var(--color-text-default);
   font: inherit;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -535,24 +528,16 @@
   min-height: 0;
 }
 
-/* 모바일 지도 탭: 남은 뷰포트 높이를 채우고, 선택 병원 미리보기를 하단에 고정 */
-@media (max-width: 1023.98px) {
-  .is-view-map .list-scroll-shell {
-    display: none;
-  }
+/* 모바일/좁거나 낮은 화면 지도 탭: 문서 스크롤 모드에서 반응형 지도 높이 보장 */
+.is-view-map .list-scroll-shell {
+  display: none;
+}
 
-  .mobile-map-panel {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .mobile-map-panel .map-sticky-inner {
-    flex: 1;
-    min-height: 180px;
-    height: auto;
-    max-height: none;
-  }
+.mobile-map-panel .map-sticky-inner {
+  height: min(60vh, 420px);
+  height: min(60dvh, 420px);
+  min-height: 220px;
+  max-height: 420px;
 }
 
 .mobile-map-sheet-region {
@@ -602,9 +587,9 @@
 
 .mobile-map-sheet-name {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-title);
   font-weight: 700;
-  line-height: 24px;
+  line-height: 1.5;
   letter-spacing: -0.1px;
   color: var(--color-text-strong);
   overflow-wrap: anywhere;
@@ -612,21 +597,21 @@
 
 .mobile-map-sheet-address {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-subtle);
-  line-height: 18px;
+  line-height: 1.5;
 }
 
 .mobile-map-sheet-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
   gap: 8px;
   margin-top: 8px;
 }
 
 .mobile-map-sheet-btn {
   min-height: 44px;
-  white-space: nowrap;
+  min-width: 0;
   text-decoration: none;
 }
 
@@ -643,7 +628,6 @@
   background: var(--glass-bg);
   box-shadow: var(--glass-shadow), var(--glass-highlight);
   position: relative;
-  flex-shrink: 0;
   z-index: 60;
 }
 
@@ -655,9 +639,9 @@
 }
 
 .filter-title {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
-  line-height: 22px;
+  line-height: 1.47;
   letter-spacing: -0.1px;
   color: var(--color-text-strong);
 }
@@ -666,15 +650,15 @@
   color: var(--brand-primary);
   margin-left: 4px;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
 .filter-subtitle {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 400;
-  line-height: 16px;
+  line-height: 1.33;
   color: var(--color-text-subtle);
 }
 
@@ -688,11 +672,11 @@
 
 .filter-chip-btn {
   min-height: 36px;
-  padding: 0 10px;
+  padding: 0.375rem 0.625rem;
   border-radius: var(--radius-control);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  line-height: 16px;
+  line-height: 1.33;
   color: var(--color-text-default);
 }
 
@@ -763,8 +747,9 @@
 }
 
 .dropdown-item-label {
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 600;
+  line-height: 1.43;
   color: var(--color-text-strong);
 }
 
@@ -774,8 +759,13 @@
 }
 
 .dropdown-item-desc {
-  font-size: 12px;
+  font-size: var(--text-sm);
+  line-height: 1.4;
   color: var(--color-text-hint);
+}
+
+.dropdown-item.is-selected .dropdown-item-desc {
+  color: var(--glass-badge-text);
 }
 
 .custom-radius-box {
@@ -788,15 +778,16 @@
 }
 
 .custom-radius-input {
-  width: 72px;
+  width: 4.5rem;
   min-height: 42px;
   padding: 0 10px;
   border-radius: var(--radius-badge);
   border: 1px solid var(--brand-primary);
   background: var(--glass-input-bg);
   color: var(--color-text-strong);
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 700;
+  line-height: 1.43;
   outline: none;
 }
 
@@ -860,11 +851,11 @@
   border-radius: var(--radius-badge);
   background: var(--glass-badge-bg);
   color: var(--glass-badge-text);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  line-height: 16px;
+  line-height: 1.33;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  max-width: 100%;
 }
 
 .specialist-badge strong {
@@ -882,11 +873,11 @@
   background: var(--glass-dist-bg);
   color: var(--glass-dist-text);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
-  line-height: 16px;
+  line-height: 1.33;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  max-width: 100%;
 }
 
 .distance-full {
@@ -895,11 +886,11 @@
 
 .hospital-name {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-title);
   font-weight: 700;
   color: var(--color-text-strong);
   letter-spacing: -0.1px;
-  line-height: 24px;
+  line-height: 1.5;
 }
 
 /* 카드 제목(병원명) — 키보드로 상세 모달을 여는 기본 경로 */
@@ -927,23 +918,23 @@
 }
 
 .hospital-address {
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 400;
-  line-height: 20px;
+  line-height: 1.43;
   color: var(--color-text-subtle);
 }
 
 .hospital-station {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 400;
-  line-height: 18px;
+  line-height: 1.5;
   color: var(--color-text-subtle);
 }
 
 .hospital-card-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  align-items: stretch;
   gap: 8px;
 }
 
@@ -972,7 +963,7 @@
 
 .state-card-body {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 1.55;
   color: var(--color-text-subtle);
 }
@@ -1087,6 +1078,7 @@
 /* 데이터 상태 안내 배너 */
 .data-notice {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 12px 14px;
@@ -1096,9 +1088,9 @@
 }
 
 .data-notice-text {
-  flex: 1;
+  flex: 1 1 12rem;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--glass-badge-text);
   line-height: 1.5;
@@ -1106,8 +1098,8 @@
 
 .data-notice-retry {
   min-height: 40px;
-  padding: 0 12px;
-  font-size: 13px;
+  padding: 0.375rem 0.75rem;
+  font-size: 0.8125rem;
   flex-shrink: 0;
 }
 
@@ -1157,9 +1149,9 @@
 }
 
 .search-recent-title {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 700;
-  line-height: 16px;
+  line-height: 1.33;
   color: var(--color-text-subtle);
 }
 
@@ -1170,7 +1162,7 @@
   border-radius: var(--radius-badge);
   background: transparent;
   color: var(--color-text-hint);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
 }
@@ -1200,9 +1192,9 @@
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--color-text-default);
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 500;
-  line-height: 20px;
+  line-height: 1.43;
   text-align: left;
   cursor: pointer;
 }
@@ -1232,14 +1224,14 @@
 }
 
 .custom-radius-unit {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
 .custom-radius-apply {
   min-height: 42px;
   padding: 0 12px;
-  font-size: 14px;
+  font-size: var(--text-body);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1288,9 +1280,9 @@
   max-width: calc(100% - 82px);
   padding: 8px 12px;
   border-radius: var(--radius-control);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  line-height: 16px;
+  line-height: 1.33;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-strong);
   pointer-events: none;
@@ -1363,7 +1355,7 @@
   background: var(--glass-bg-strong) !important;
   color: var(--color-text-hint) !important;
   border-top-left-radius: 4px;
-  font-size: 12px !important;
+  font-size: var(--text-sm) !important;
 }
 
 .leaflet-control-attribution a {
@@ -1407,9 +1399,9 @@
   border-radius: var(--radius-badge);
   background: var(--glass-bg);
   color: var(--color-text-strong);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  line-height: 16px;
+  line-height: 1.33;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   border: 1px solid var(--glass-border);
@@ -1637,15 +1629,17 @@
 
 .modal-info-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   padding-top: 12px;
   border-top: 1px solid var(--glass-border);
 }
 
 .map-link-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -1667,32 +1661,32 @@
 
 .modal-title {
   margin: 0;
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 700;
   color: var(--color-text-strong);
   letter-spacing: -0.2px;
-  line-height: 26px;
+  line-height: 1.44;
 }
 
 .modal-subtitle {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-subtle);
   margin-top: 2px;
   font-weight: 400;
-  line-height: 18px;
+  line-height: 1.5;
 }
 
 .modal-cert-title {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  line-height: 16px;
+  line-height: 1.33;
   color: var(--glass-badge-text);
 }
 
 .modal-cert-body {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--glass-badge-text);
-  line-height: 18px;
+  line-height: 1.5;
   opacity: 0.9;
 }
 
@@ -1708,30 +1702,31 @@
 
 .modal-info-label-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
 .modal-info-label {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  line-height: 16px;
+  line-height: 1.33;
   color: var(--color-text-subtle);
 }
 
 .modal-row-label {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 400;
-  line-height: 18px;
+  line-height: 1.5;
   color: var(--color-text-subtle);
 }
 
 .modal-row-value {
   color: var(--color-text-strong);
   font-weight: 600;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: var(--text-sm);
+  line-height: 1.33;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1739,15 +1734,15 @@
   color: var(--brand-primary);
   font-family: var(--font-mono);
   font-weight: 500;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: var(--text-sm);
+  line-height: 1.33;
   font-variant-numeric: tabular-nums;
 }
 
 .modal-copy-btn {
   min-height: 40px;
-  padding: 0 12px;
-  font-size: 12px;
+  padding: 0.375rem 0.75rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   border-radius: var(--radius-control);
 }
@@ -1755,14 +1750,14 @@
 .modal-address {
   color: var(--color-text-strong);
   font-weight: 400;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--text-body);
+  line-height: 1.43;
 }
 
 .modal-address-detail {
   color: var(--color-text-subtle);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--text-sm);
+  line-height: 1.5;
 }
 
 .modal-actions {
@@ -1773,17 +1768,17 @@
 
 .modal-call-btn {
   min-height: 48px;
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 600;
   border-radius: var(--radius-control);
   font-variant-numeric: tabular-nums;
 }
 
 .modal-disclaimer {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-subtle);
   text-align: left;
-  line-height: 18px;
+  line-height: 1.5;
 }
 
 .disclaimer-desktop {
@@ -1820,16 +1815,16 @@
   padding: 16px;
   border-radius: var(--radius-card);
   text-align: left;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-subtle);
-  line-height: 18px;
+  line-height: 1.5;
 }
 
 .footer-data-meta {
   margin: 10px 0 0 0;
   padding-top: 10px;
   border-top: 1px solid var(--glass-border-subtle);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--color-text-subtle);
   font-variant-numeric: tabular-nums;
@@ -1854,7 +1849,7 @@
   border: 1px solid transparent;
   padding: 8px 8px 8px 16px;
   border-radius: var(--radius-control);
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 600;
   line-height: 1.4;
   text-align: left;
@@ -1888,7 +1883,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -1954,8 +1949,8 @@
   }
 
   .brand-title {
-    font-size: 16px;
-    line-height: 22px;
+    font-size: var(--text-title);
+    line-height: 1.375;
   }
 }
 
@@ -2034,14 +2029,14 @@
   }
 
   .modal-title {
-    font-size: 24px;
-    line-height: 32px;
+    font-size: 1.5rem;
+    line-height: 1.33;
     letter-spacing: -0.3px;
   }
 
   .modal-subtitle {
-    font-size: 14px;
-    line-height: 20px;
+    font-size: var(--text-body);
+    line-height: 1.43;
     margin-top: 4px;
   }
 
@@ -2051,18 +2046,18 @@
   }
 
   .modal-cert-title {
-    font-size: 14px;
-    line-height: 20px;
+    font-size: var(--text-body);
+    line-height: 1.43;
   }
 
   .modal-row-label,
   .modal-row-value {
-    font-size: 14px;
-    line-height: 20px;
+    font-size: var(--text-body);
+    line-height: 1.43;
   }
 
   .modal-tel-value {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   .cert-body-desktop {
@@ -2083,28 +2078,6 @@
 }
 
 @media (min-width: 1024px) {
-  .mobile-only-toggle {
-    display: none;
-  }
-
-  /* 데스크톱에서는 우측 aside 지도만 표시하고, 인라인 모바일 지도는 숨깁니다. */
-  .map-column.is-mobile-visible {
-    display: none;
-  }
-
-  .workspace-grid {
-    display: grid;
-    grid-template-columns: 440px minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    align-items: stretch;
-    gap: 16px;
-  }
-
-  .list-column {
-    height: 100%;
-    min-height: 0;
-  }
-
   .header-controls-row {
     display: grid;
     grid-template-columns: 423px minmax(0, 1fr);
@@ -2159,6 +2132,74 @@
 
   .distance-short {
     display: none;
+  }
+}
+
+/* 데스크톱 스플릿-페인 뷰포트 고정 레이아웃 (충분한 너비와 높이가 확보될 때만 적용) */
+@media (min-width: 1024px) and (min-height: 600px) {
+  html,
+  body {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  #root {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .app-shell {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .app-container {
+    overflow: hidden;
+  }
+
+  .glass-header,
+  .filter-bar {
+    flex-shrink: 0;
+  }
+
+  .mobile-only-toggle {
+    display: none;
+  }
+
+  .is-view-map .list-scroll-shell {
+    display: flex;
+  }
+
+  /* 데스크톱에서는 우측 aside 지도만 표시하고, 인라인 모바일 지도는 숨깁니다. */
+  .map-column.is-mobile-visible {
+    display: none;
+  }
+
+  .workspace-grid {
+    display: grid;
+    grid-template-columns: 440px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 16px;
+    overflow: hidden;
+  }
+
+  .list-column {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .list-scroll-area {
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+  }
+
+  .list-scroll-fade,
+  .scroll-hint {
+    position: absolute;
   }
 
   .map-column {
