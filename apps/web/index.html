@@ -21,34 +21,23 @@
     <meta property="og:image" content="https://derm.yunyun.page/app-icon.png" />
     <meta property="og:locale" content="ko_KR" />
     <link id="app-favicon" rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <script>
-      // 첫 페인트 이전에 테마를 적용해 라이트 → 다크 플래시(FOUC)를 방지합니다.
-      // useTheme()의 STORAGE_KEY('rdf_theme') 및 판정 로직과 동일하게 유지해야 합니다.
-      (function () {
-        try {
-          var saved = window.localStorage.getItem('rdf_theme');
-          var preference = saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
-          var theme =
-            preference === 'system'
-              ? window.matchMedia('(prefers-color-scheme: dark)').matches
-                ? 'dark'
-                : 'light'
-              : preference;
-          document.documentElement.setAttribute('data-theme', theme);
-          document.documentElement.style.colorScheme = theme;
-        } catch (error) {
-          // localStorage 접근 불가(시크릿 모드 등) 시 useTheme()가 기본값으로 처리합니다.
-        }
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      rel="stylesheet"
+      rel="preload"
+      as="style"
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Spline+Sans+Mono:wght@500&display=swap"
+      onload="this.onload=null;this.rel='stylesheet'"
     />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Spline+Sans+Mono:wght@500&display=swap"
+      />
+    </noscript>
     <title>진짜 피부과 찾기 - 피부과 전문의 검색</title>
   </head>
   <body>
