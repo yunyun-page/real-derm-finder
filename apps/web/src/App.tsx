@@ -10,11 +10,19 @@ import { InteractiveMap } from './components/InteractiveMap';
 import { HospitalDetailModal } from './components/HospitalDetailModal';
 import { useTheme } from './hooks/useTheme';
 import { useToast } from './hooks/useToast';
-import { calculateDistance, formatDistance, reverseGeocode, getRegionCoords } from './utils/location';
+import { formatDistance, reverseGeocode, getRegionCoords } from './utils/location';
 import {
   runLocationRefresh,
   shouldReloadHospitalsOnLocationError,
 } from './utils/locationRefresh';
+import {
+  filterNearbyHospitals,
+  indexHospitals,
+  mergeIndexedHospitals,
+  searchIndexedHospitals,
+  sortHospitals,
+  tokenizeSearchQuery,
+} from './utils/hospitalSearch';
 import { ChevronDownIcon, PhoneIcon } from './components/icons';
 import {
   type FetchDermatologistsResult,
@@ -50,25 +58,7 @@ function loadRecentSearches(): string[] {
   }
 }
 
-/** 공백으로 분리한 각 토큰이 병원 정보 어딘가에 포함되는지(AND) 검사합니다. */
-function matchesSearchTokens(hosp: Hospital, tokens: string[]): boolean {
-  const haystacks = [hosp.name, hosp.address, hosp.addressDetail, hosp.stationInfo].map((s) =>
-    s.toLowerCase()
-  );
-  return tokens.every((token) => haystacks.some((field) => field.includes(token)));
-}
-
-function sortHospitals(list: Hospital[], sortOption: SortOption): Hospital[] {
-  const sorted = [...list];
-  if (sortOption === 'specialist') {
-    sorted.sort((a, b) => b.specialistCount - a.specialistCount || (a.distance ?? 0) - (b.distance ?? 0));
-  } else if (sortOption === 'name') {
-    sorted.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-  } else {
-    sorted.sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0));
-  }
-  return sorted;
-}
+const EMPTY_HOSPITALS: Hospital[] = [];
 
 async function copyTextToClipboard(text: string): Promise<boolean> {
   if (navigator.clipboard && window.isSecureContext) {
@@ -694,40 +684,45 @@ export function App() {
     [showToast]
   );
 
-  // 필터링 및 정렬된 최종 병원 목록 (검색은 deferred 쿼리 + 공백 토큰 AND 매칭)
-  const filteredHospitals = useMemo(() => {
-    const trimmed = deferredSearchQuery.trim().toLowerCase();
-    const tokens = trimmed ? trimmed.split(/\s+/).filter(Boolean) : [];
+  // 폴백/실시간 병원 데이터는 로드·갱신 시점에 한 번만 소문자 검색 텍스트로 인덱싱합니다.
+  const indexedFallbackHospitals = useMemo(
+    () => indexHospitals(fallbackHospitals),
+    [fallbackHospitals]
+  );
 
-    if (!trimmed) {
-      const maxDistanceMeters = radiusKm * 1000;
-      const nearby = hospitals
-        .map((hosp) => ({
-          ...hosp,
-          distance: calculateDistance(userCoords.lat, userCoords.lng, hosp.lat, hosp.lng),
-        }))
-        .filter((hosp) => (hosp.distance ?? 0) <= maxDistanceMeters);
+  const indexedHospitals = useMemo(() => indexHospitals(hospitals), [hospitals]);
 
-      return sortHospitals(nearby, sortOption);
-    }
+  // 폴백 데이터 위에 실시간 주변 병원을 id 기준으로 병합합니다.
+  const mergedIndexedHospitals = useMemo(
+    () => mergeIndexedHospitals(indexedFallbackHospitals, indexedHospitals),
+    [indexedFallbackHospitals, indexedHospitals]
+  );
 
-    const fallbackAll = fallbackHospitals.map((h) => ({
-      ...h,
-      distance: calculateDistance(userCoords.lat, userCoords.lng, h.lat, h.lng),
-    }));
-    const combinedMap = new Map<string, Hospital>();
-    for (const h of fallbackAll) combinedMap.set(h.id, h);
-    for (const h of hospitals) combinedMap.set(h.id, h);
+  const searchTokens = useMemo(
+    () => tokenizeSearchQuery(deferredSearchQuery),
+    [deferredSearchQuery]
+  );
+  const hasActiveSearch = searchTokens.length > 0;
 
-    const searchList = Array.from(combinedMap.values())
-      .map((hosp) => ({
-        ...hosp,
-        distance: calculateDistance(userCoords.lat, userCoords.lng, hosp.lat, hosp.lng),
-      }))
-      .filter((hosp) => matchesSearchTokens(hosp, tokens));
+  // 검색어가 비어 있을 때만 현재 위치 기준 반경 내 주변 병원을 계산합니다.
+  const nearbyHospitals = useMemo(() => {
+    if (hasActiveSearch) return EMPTY_HOSPITALS;
+    return filterNearbyHospitals(hospitals, userCoords, radiusKm);
+  }, [hasActiveSearch, hospitals, userCoords, radiusKm]);
 
-    return sortHospitals(searchList, sortOption);
-  }, [hospitals, fallbackHospitals, radiusKm, deferredSearchQuery, sortOption, userCoords]);
+  // 활성 검색 시 radiusKm 변경과 무관하게 사전 인덱싱 목록을 먼저 필터링하고 매칭된 병원만 거리를 계산합니다.
+  const searchedHospitals = useMemo(() => {
+    if (!hasActiveSearch) return EMPTY_HOSPITALS;
+    return searchIndexedHospitals(mergedIndexedHospitals, searchTokens, userCoords);
+  }, [hasActiveSearch, mergedIndexedHospitals, searchTokens, userCoords]);
+
+  const unsortedFilteredHospitals = hasActiveSearch ? searchedHospitals : nearbyHospitals;
+
+  // 정렬 옵션 변경 시 이미 필터링된 목록만 재정렬합니다.
+  const filteredHospitals = useMemo(
+    () => sortHospitals(unsortedFilteredHospitals, sortOption),
+    [unsortedFilteredHospitals, sortOption]
+  );
 
   // 검색 조건이 바뀌면 페이지네이션과 목록 스크롤을 초기화합니다.
   const criteriaKey = `${deferredSearchQuery}|${sortOption}|${radiusKm}|${userCoords.lat},${userCoords.lng}`;
