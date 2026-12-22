@@ -7,7 +7,7 @@
     "dev": "vite",
     "cf:types": "wrangler types",
     "typecheck": "tsc -b",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test worker/api/cors.test.ts tests/*.test.ts tests/*.test.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "deploy:dry-run": "vite build && wrangler deploy --dry-run",

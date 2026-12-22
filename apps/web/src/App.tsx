@@ -11,6 +11,10 @@ import { HospitalDetailModal } from './components/HospitalDetailModal';
 import { useTheme } from './hooks/useTheme';
 import { useToast } from './hooks/useToast';
 import { calculateDistance, formatDistance, reverseGeocode, getRegionCoords } from './utils/location';
+import {
+  runLocationRefresh,
+  shouldReloadHospitalsOnLocationError,
+} from './utils/locationRefresh';
 import { ChevronDownIcon, PhoneIcon } from './components/icons';
 import {
   type FetchDermatologistsResult,
@@ -156,16 +160,18 @@ export function App() {
   const primaryAbortControllerRef = useRef<AbortController | null>(null);
   const regionAbortControllerRef = useRef<AbortController | null>(null);
   const fetchedRegionKeysRef = useRef<Set<string>>(new Set());
-  const hospitalsCountRef = useRef<number>(0);
   const locationRequestIdRef = useRef<number>(0);
   const locationRequestPendingRef = useRef<boolean>(false);
   const hasLocationFixRef = useRef<boolean>(false);
+  const hospitalCountRef = useRef<number>(0);
+  const hospitalLoadErrorRef = useRef<string | null>(null);
   const modalHistoryPushedRef = useRef<boolean>(false);
   const listScrollYRef = useRef<number>(0);
 
   useEffect(() => {
-    hospitalsCountRef.current = hospitals.length;
-  }, [hospitals.length]);
+    hospitalCountRef.current = hospitals.length;
+    hospitalLoadErrorRef.current = hospitalLoadError;
+  }, [hospitals.length, hospitalLoadError]);
 
   const startPrimaryRequest = useCallback(() => {
     primaryAbortControllerRef.current?.abort();
@@ -444,62 +450,28 @@ export function App() {
 
   // 수동 GPS 재측정
   const handleRefreshLocation = useCallback(() => {
-    if (!navigator.geolocation) {
-      setIsLocating(false);
-      setLocationName('위치 정보 미지원');
-      showToast('이 기기는 위치 정보(GPS)를 지원하지 않습니다.');
-      return;
-    }
-
-    if (locationRequestPendingRef.current) return;
-
-    const locationRequestId = ++locationRequestIdRef.current;
-    locationRequestPendingRef.current = true;
-    setIsLocating(true);
-    showToast('내 주변 GPS 위치를 찾는 중입니다...');
-
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        if (locationRequestId !== locationRequestIdRef.current) return;
-        const { latitude, longitude } = position.coords;
-        hasLocationFixRef.current = true;
-        setHasLocationFix(true);
-        setLocationDenied(false);
-        setUserCoords({ lat: latitude, lng: longitude });
-
-        const resolvedName = await reverseGeocode(latitude, longitude);
-        if (locationRequestId !== locationRequestIdRef.current) return;
-        setLocationName(resolvedName);
-        setIsLocating(false);
-        locationRequestPendingRef.current = false;
-        showToast(`현재 위치 설정 완료 (${resolvedName})`);
-        loadHospitals(latitude, longitude, radiusKm);
-      },
-      async (error) => {
-        if (locationRequestId !== locationRequestIdRef.current) return;
-        const fallbackName = await reverseGeocode(userCoords.lat, userCoords.lng);
-        if (locationRequestId !== locationRequestIdRef.current) return;
-        setIsLocating(false);
-        locationRequestPendingRef.current = false;
-        setLocationName(fallbackName);
-
-        let errorMsg = '위치 정보를 가져오지 못했습니다.';
-        if (error.code === error.PERMISSION_DENIED) {
-          errorMsg = '위치 권한을 허용하시면 가까운 병원이 자동 정렬됩니다.';
-          setLocationDenied(true);
-        } else if (error.code === error.TIMEOUT) {
-          errorMsg = '위치 응답 시간이 초과되었습니다.';
-        }
-        showToast(errorMsg);
-        loadHospitals(userCoords.lat, userCoords.lng, radiusKm);
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 7000,
-        maximumAge: 0,
-      }
-    );
-  }, [loadHospitals, radiusKm, showToast, userCoords.lat, userCoords.lng]);
+    runLocationRefresh({
+      geolocation: navigator.geolocation,
+      locationRequestIdRef,
+      locationRequestPendingRef,
+      hasLocationFixRef,
+      userCoords,
+      radiusKm,
+      reverseGeocode,
+      loadHospitals,
+      shouldReloadHospitalsOnError: () =>
+        shouldReloadHospitalsOnLocationError(
+          hospitalCountRef.current,
+          hospitalLoadErrorRef.current
+        ),
+      setIsLocating,
+      setLocationName,
+      setHasLocationFix,
+      setLocationDenied,
+      setUserCoords,
+      showToast,
+    });
+  }, [loadHospitals, radiusKm, showToast, userCoords]);
 
   useEffect(() => {
     if (!navigator.geolocation || !navigator.permissions?.query) return;
@@ -574,7 +546,7 @@ export function App() {
     const timer = window.setTimeout(async () => {
       if (!isMounted || fetchedRegionKeysRef.current.has(regionKey)) return;
 
-      const shouldShowLoading = hospitalsCountRef.current === 0;
+      const shouldShowLoading = hospitalCountRef.current === 0;
       if (shouldShowLoading) {
         setIsLoadingHospitals(true);
       }

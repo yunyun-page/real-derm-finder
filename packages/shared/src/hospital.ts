@@ -2,7 +2,6 @@ export interface Hospital {
   id: string;
   name: string;
   specialistCount: number;
-  doctors: string[];
   category: string;
   address: string;
   addressDetail: string;
@@ -10,12 +9,6 @@ export interface Hospital {
   lng: number;
   distance?: number;
   tel: string;
-  openingHours: string;
-  isOpen: boolean;
-  specialties: string[];
-  treatments: string[];
-  hasInsuranceClaim: boolean;
-  parking: boolean;
   stationInfo: string;
 }
 
@@ -128,7 +121,6 @@ export function normalizeHiraItems(
       id: item.ykiho || `hosp-${idx}-${item.yadmNm}`,
       name: item.yadmNm,
       specialistCount,
-      doctors: [],
       category: item.clCdNm ? `${item.clCdNm} (피부과 전문의)` : '피부과 전문의 의원',
       address,
       addressDetail: addressDetail || (item.emdongNm ? `(${item.emdongNm})` : ''),
@@ -136,12 +128,6 @@ export function normalizeHiraItems(
       lng: item.XPos ? Number(item.XPos) : fallbackLng,
       distance: distanceMeters,
       tel: item.telno || '전화번호 정보 없음',
-      openingHours: '',
-      isOpen: true,
-      specialties: [],
-      treatments: [],
-      hasInsuranceClaim: false,
-      parking: false,
       stationInfo: item.emdongNm ? `${item.emdongNm} 인근` : '',
     };
   });
