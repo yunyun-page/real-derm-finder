@@ -75,14 +75,15 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
     }
   }
   try {
+    const container = document.querySelector('dialog[open]') ?? document.body;
     const textarea = document.createElement('textarea');
     textarea.value = text;
     textarea.style.position = 'fixed';
     textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
+    container.appendChild(textarea);
     textarea.select();
     const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
+    container.removeChild(textarea);
     return ok;
   } catch {
     return false;
@@ -156,6 +157,7 @@ export function App() {
   const locationRequestPendingRef = useRef<boolean>(false);
   const hasLocationFixRef = useRef<boolean>(false);
   const modalHistoryPushedRef = useRef<boolean>(false);
+  const detailTriggerRef = useRef<HTMLElement | null>(null);
   const listScrollYRef = useRef<number>(0);
 
   const updateScrollHint = useCallback(() => {
@@ -553,6 +555,8 @@ export function App() {
   }, []);
 
   const handleSelectHospital = useCallback((hosp: Hospital) => {
+    detailTriggerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSelectedHospital(hosp);
     setIsDetailOpen(true);
 
@@ -694,12 +698,28 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [updateScrollHint, visibleHospitals.length, filteredHospitals.length, isLoadingHospitals, hospitalLoadError, viewMode]);
 
+  const toastElement = toastMessage ? (
+    <div
+      key={toastKey}
+      className={`glass-toast ${toastAction ? 'is-action' : ''}`}
+      role="status"
+      aria-live="polite"
+    >
+      <span className="glass-toast-text">{toastMessage}</span>
+      {toastAction && (
+        <button type="button" className="glass-toast-action" onClick={handleToastAction}>
+          {toastAction.label}
+        </button>
+      )}
+    </div>
+  ) : null;
+
   return (
     <>
       <AmbientBackground />
 
       <div className="app-shell">
-        <div className="app-container">
+        <div className="app-container" inert={isDetailOpen}>
           <Header
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
@@ -779,6 +799,8 @@ export function App() {
                         <button
                           type="button"
                           className="glass-btn-primary mobile-map-sheet-btn"
+                          aria-label={`${selectedHospital.name} 상세 진료 정보`}
+                          aria-haspopup="dialog"
                           onClick={() => handleSelectHospital(selectedHospital)}
                         >
                           상세 진료 정보
@@ -953,7 +975,6 @@ export function App() {
                       type="button"
                       className="scroll-hint"
                       onClick={handleScrollHintClick}
-                      aria-label="병원 목록 아래로 스크롤"
                     >
                       <span>스크롤해서 더 보기</span>
                       <ChevronDownIcon size={13} />
@@ -980,27 +1001,15 @@ export function App() {
           </main>
         </div>
 
-        {toastMessage && (
-          <div
-            key={toastKey}
-            className={`glass-toast ${toastAction ? 'is-action' : ''}`}
-            role="status"
-            aria-live="polite"
-          >
-            <span className="glass-toast-text">{toastMessage}</span>
-            {toastAction && (
-              <button type="button" className="glass-toast-action" onClick={handleToastAction}>
-                {toastAction.label}
-              </button>
-            )}
-          </div>
-        )}
+        {!isDetailOpen && toastElement}
 
         <HospitalDetailModal
           hospital={isDetailOpen ? selectedHospital : null}
           onCopyAddress={handleCopyAddress}
           onShareHospital={handleShareHospital}
           onClose={handleCloseDetail}
+          toast={isDetailOpen ? toastElement : null}
+          triggerRef={detailTriggerRef}
         />
       </div>
     </>

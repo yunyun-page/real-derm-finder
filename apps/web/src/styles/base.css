@@ -177,7 +177,9 @@ input {
 /* 포커스 가시성 */
 button:focus-visible,
 a:focus-visible,
-input:focus-visible {
+input:focus-visible,
+[tabindex]:focus-visible,
+dialog:focus-visible {
   outline: 2px solid var(--brand-primary);
   outline-offset: 2px;
 }
