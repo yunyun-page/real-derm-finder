@@ -775,6 +775,10 @@
   color: var(--color-text-hint);
 }
 
+.dropdown-item.is-selected .dropdown-item-desc {
+  color: var(--glass-badge-text);
+}
+
 .custom-radius-box {
   display: flex;
   align-items: center;
@@ -1690,7 +1694,6 @@
   font-size: 12px;
   color: var(--glass-badge-text);
   line-height: 18px;
-  opacity: 0.9;
 }
 
 .cert-body-desktop {
