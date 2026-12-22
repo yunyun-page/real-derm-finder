@@ -6,10 +6,11 @@ import { Header } from './components/Header';
 import { FilterBar } from './components/FilterBar';
 import { HospitalCard } from './components/HospitalCard';
 import { HospitalCardSkeleton } from './components/HospitalCardSkeleton';
-import { InteractiveMap } from './components/InteractiveMap';
+import { InteractiveMap, type InteractiveMapHandle } from './components/InteractiveMap';
 import { HospitalDetailModal } from './components/HospitalDetailModal';
 import { useTheme } from './hooks/useTheme';
 import { useToast } from './hooks/useToast';
+import { formatUpdatedDateTimeKst } from './utils/dateTime';
 import { calculateDistance, formatDistance, reverseGeocode, getRegionCoords } from './utils/location';
 import { ChevronDownIcon, PhoneIcon } from './components/icons';
 import {
@@ -89,31 +90,6 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 }
 
-function formatUpdatedDateTimeKst(isoString: string | null): string {
-  if (!isoString) return '';
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) return '';
-
-  const parts = new Intl.DateTimeFormat('ko-KR', {
-    timeZone: 'Asia/Seoul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(date);
-
-  const year = parts.find((p) => p.type === 'year')?.value;
-  const month = parts.find((p) => p.type === 'month')?.value;
-  const day = parts.find((p) => p.type === 'day')?.value;
-  const hour = parts.find((p) => p.type === 'hour')?.value;
-  const minute = parts.find((p) => p.type === 'minute')?.value;
-  return year && month && day && hour && minute
-    ? `${year}.${month}.${day} ${hour}:${minute}`
-    : '';
-}
-
 function getInitialDeepLinkHospitalId(): string | null {
   if (typeof window === 'undefined') return null;
   return new URLSearchParams(window.location.search).get('hospital');
@@ -141,7 +117,6 @@ export function App() {
   const [isLocating, setIsLocating] = useState<boolean>(true);
   const [hasLocationFix, setHasLocationFix] = useState<boolean>(false);
   const [locationDenied, setLocationDenied] = useState<boolean>(false);
-  const [hoveredHospitalId, setHoveredHospitalId] = useState<string | null>(null);
 
   const [hospitals, setHospitals] = useState<Hospital[]>([]);
   const [isLoadingHospitals, setIsLoadingHospitals] = useState<boolean>(true);
@@ -150,6 +125,13 @@ export function App() {
   const [isFallbackData, setIsFallbackData] = useState<boolean>(false);
   const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_RADIUS_KM);
   const [showScrollHint, setShowScrollHint] = useState<boolean>(false);
+
+  const desktopMapRef = useRef<InteractiveMapHandle | null>(null);
+  const mobileMapRef = useRef<InteractiveMapHandle | null>(null);
+  const handleHighlightHospital = useCallback((id: string | null) => {
+    desktopMapRef.current?.setHighlightedHospital(id);
+    mobileMapRef.current?.setHighlightedHospital(id);
+  }, []);
 
   const requestIdRef = useRef<number>(0);
   const locationRequestIdRef = useRef<number>(0);
@@ -736,9 +718,9 @@ export function App() {
                 >
                   <div className="map-sticky-inner">
                     <InteractiveMap
+                      ref={mobileMapRef}
                       hospitals={filteredHospitals}
                       selectedHospital={selectedHospital}
-                      highlightedHospitalId={hoveredHospitalId}
                       onSelectHospital={handleSelectHospitalOnMobileMap}
                       userCoords={userCoords}
                       focusCoords={mapFocusCoords}
@@ -898,11 +880,14 @@ export function App() {
                     <li
                       key={hospital.id}
                       id={`hospital-card-${hospital.id}`}
-                      data-hovered={hoveredHospitalId === hospital.id ? 'true' : undefined}
-                      onMouseEnter={() => setHoveredHospitalId(hospital.id)}
-                      onMouseLeave={() => setHoveredHospitalId(null)}
-                      onFocus={() => setHoveredHospitalId(hospital.id)}
-                      onBlur={() => setHoveredHospitalId(null)}
+                      onMouseEnter={() => handleHighlightHospital(hospital.id)}
+                      onMouseLeave={() => handleHighlightHospital(null)}
+                      onFocus={() => handleHighlightHospital(hospital.id)}
+                      onBlur={(e) => {
+                        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                          handleHighlightHospital(null);
+                        }
+                      }}
                     >
                       <HospitalCard
                         hospital={hospital}
@@ -967,9 +952,9 @@ export function App() {
             <aside className="map-column" aria-label="주변 피부과 지도">
               <div className="map-sticky-inner">
                 <InteractiveMap
+                  ref={desktopMapRef}
                   hospitals={filteredHospitals}
                   selectedHospital={selectedHospital}
-                  highlightedHospitalId={hoveredHospitalId}
                   onSelectHospital={handleSelectHospital}
                   userCoords={userCoords}
                   focusCoords={mapFocusCoords}

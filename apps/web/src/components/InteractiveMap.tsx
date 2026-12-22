@@ -1,7 +1,15 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import L from 'leaflet';
 import type { Hospital } from '@real-derm-finder/shared';
 import { CrosshairIcon, MinusIcon, PlusIcon } from './icons';
+import {
+  applyImperativeHighlight,
+  getPinZIndexOffset,
+  relayoutBaseMarkers,
+  type MarkerLayoutState,
+  type PinAlign,
+  type PinVariant,
+} from '../utils/mapMarkerLayout';
 
 const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const TILE_ATTRIBUTION =
@@ -23,18 +31,19 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
+export interface InteractiveMapHandle {
+  setHighlightedHospital: (id: string | null) => void;
+}
+
 interface InteractiveMapProps {
+  ref?: Ref<InteractiveMapHandle>;
   hospitals: Hospital[];
   selectedHospital: Hospital | null;
-  highlightedHospitalId?: string | null;
   onSelectHospital: (hosp: Hospital) => void;
   userCoords: { lat: number; lng: number };
   focusCoords: { lat: number; lng: number };
   locationName?: string;
 }
-
-type PinVariant = 'selected' | 'label' | 'compact';
-type PinAlign = 'center' | 'left' | 'right';
 
 function createPinIcon(name: string, variant: PinVariant, align: PinAlign): L.DivIcon {
   if (variant === 'compact') {
@@ -59,31 +68,35 @@ function createPinIcon(name: string, variant: PinVariant, align: PinAlign): L.Di
   });
 }
 
-function getPinZIndexOffset(variant: PinVariant): number {
-  if (variant === 'selected') return 600;
-  if (variant === 'label') return 200;
-  return 100;
-}
-
-interface MarkerEntry {
+interface MarkerEntry extends MarkerLayoutState {
   hosp: Hospital;
   marker: L.Marker;
-  variant: PinVariant;
-  align: PinAlign;
-  renderedName: string;
 }
 
-interface LabelBox {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
+function applyMarkerVisual(
+  entry: MarkerEntry,
+  variant: PinVariant,
+  align: PinAlign
+): boolean {
+  if (
+    entry.variant === variant &&
+    entry.align === align &&
+    entry.renderedName === entry.hosp.name
+  ) {
+    return false;
+  }
+  entry.marker.setIcon(createPinIcon(entry.hosp.name, variant, align));
+  entry.marker.setZIndexOffset(getPinZIndexOffset(variant));
+  entry.variant = variant;
+  entry.align = align;
+  entry.renderedName = entry.hosp.name;
+  return true;
 }
 
 export function InteractiveMap({
+  ref,
   hospitals,
   selectedHospital,
-  highlightedHospitalId = null,
   onSelectHospital,
   userCoords,
   focusCoords,
@@ -97,7 +110,7 @@ export function InteractiveMap({
   const onSelectRef = useRef(onSelectHospital);
   const initialFocusRef = useRef(focusCoords);
   const selectedHospitalIdRef = useRef<string | null>(selectedHospital?.id ?? null);
-  const highlightedHospitalIdRef = useRef<string | null>(highlightedHospitalId);
+  const highlightedHospitalIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     onSelectRef.current = onSelectHospital;
@@ -105,97 +118,46 @@ export function InteractiveMap({
 
   useEffect(() => {
     selectedHospitalIdRef.current = selectedHospital?.id ?? null;
-    highlightedHospitalIdRef.current = highlightedHospitalId;
-  }, [selectedHospital, highlightedHospitalId]);
+  }, [selectedHospital]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      setHighlightedHospital(nextId: string | null) {
+        const prevId = highlightedHospitalIdRef.current;
+        if (prevId === nextId) return;
+        highlightedHospitalIdRef.current = nextId;
+
+        const map = mapRef.current;
+        if (!map) return;
+
+        const { x: mapWidth } = map.getSize();
+        applyImperativeHighlight(
+          markerEntriesRef.current,
+          prevId,
+          nextId,
+          selectedHospitalIdRef.current,
+          mapWidth,
+          (lat, lng) => map.latLngToContainerPoint([lat, lng]),
+          applyMarkerVisual
+        );
+      },
+    }),
+    []
+  );
 
   const relayoutMarkers = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    const { x: mapWidth, y: mapHeight } = map.getSize();
-    if (mapWidth <= 0 || mapHeight <= 0) return;
-
-    const selectedId = selectedHospitalIdRef.current;
-    const highlightedId = highlightedHospitalIdRef.current;
-    const entries = Array.from(markerEntriesRef.current.values());
-
-    // 선택/호버된 핀을 우선 배치해 항상 라벨이 보이도록 보장합니다.
-    entries.sort((a, b) => {
-      const aHigh = a.hosp.id === selectedId || a.hosp.id === highlightedId ? 1 : 0;
-      const bHigh = b.hosp.id === selectedId || b.hosp.id === highlightedId ? 1 : 0;
-      return bHigh - aHigh;
-    });
-
-    const placedBoxes: LabelBox[] = [];
-
-    for (const entry of entries) {
-      const isHighlighted = entry.hosp.id === selectedId || entry.hosp.id === highlightedId;
-      const pt = map.latLngToContainerPoint([entry.hosp.lat, entry.hosp.lng]);
-
-      const maxLabelWidth = isHighlighted ? 210 : 132;
-      const pillWidth = Math.min(maxLabelWidth + 32, Math.max(76, entry.hosp.name.length * 12 + 34));
-      const pillHeight = 30;
-
-      let align: PinAlign = 'center';
-      let boxLeft = pt.x - pillWidth / 2;
-      let boxRight = pt.x + pillWidth / 2;
-
-      if (boxLeft < 10) {
-        align = 'left';
-        boxLeft = pt.x - 12;
-        boxRight = boxLeft + pillWidth;
-      } else if (boxRight > mapWidth - 10) {
-        align = 'right';
-        boxRight = pt.x + 12;
-        boxLeft = boxRight - pillWidth;
-      }
-
-      const boxBottom = pt.y - 6;
-      const boxTop = boxBottom - pillHeight;
-
-      let variant: PinVariant;
-      if (isHighlighted) {
-        variant = 'selected';
-        placedBoxes.push({ left: boxLeft, top: boxTop, right: boxRight, bottom: boxBottom });
-      } else {
-        const inOverlayPill = boxTop < 58 && boxLeft < Math.min(mapWidth - 68, 260);
-        const inMapControls = boxTop < 154 && boxRight > mapWidth - 66;
-        const outOfBounds =
-          pt.x < 12 ||
-          pt.x > mapWidth - 12 ||
-          boxTop < 8 ||
-          pt.y > mapHeight - 8 ||
-          boxLeft < 4 ||
-          boxRight > mapWidth - 4;
-        const overlaps = placedBoxes.some(
-          (b) =>
-            boxLeft - 6 < b.right &&
-            boxRight + 6 > b.left &&
-            boxTop - 4 < b.bottom &&
-            boxBottom + 4 > b.top
-        );
-
-        if (inOverlayPill || inMapControls || outOfBounds || overlaps) {
-          variant = 'compact';
-          align = 'center';
-        } else {
-          variant = 'label';
-          placedBoxes.push({ left: boxLeft, top: boxTop, right: boxRight, bottom: boxBottom });
-        }
-      }
-
-      if (
-        entry.variant !== variant ||
-        entry.align !== align ||
-        entry.renderedName !== entry.hosp.name
-      ) {
-        entry.marker.setIcon(createPinIcon(entry.hosp.name, variant, align));
-        entry.marker.setZIndexOffset(getPinZIndexOffset(variant));
-        entry.variant = variant;
-        entry.align = align;
-        entry.renderedName = entry.hosp.name;
-      }
-    }
+    relayoutBaseMarkers(
+      markerEntriesRef.current,
+      map.getSize(),
+      selectedHospitalIdRef.current,
+      highlightedHospitalIdRef.current,
+      (lat, lng) => map.latLngToContainerPoint([lat, lng]),
+      applyMarkerVisual
+    );
   }, []);
 
   // 지도 초기화 (StrictMode 안전 마운트/해제)
@@ -279,7 +241,6 @@ export function InteractiveMap({
     if (!layer) return;
 
     selectedHospitalIdRef.current = selectedHospital?.id ?? null;
-    highlightedHospitalIdRef.current = highlightedHospitalId;
 
     const visibleHospitals = hospitals.slice(0, MAX_RENDERED_MARKERS);
     if (selectedHospital && !visibleHospitals.some((h) => h.id === selectedHospital.id)) {
@@ -298,14 +259,23 @@ export function InteractiveMap({
           existing.marker.getLatLng().lat !== hosp.lat || existing.marker.getLatLng().lng !== hosp.lng;
         if (latLngChanged) existing.marker.setLatLng([hosp.lat, hosp.lng]);
         existing.hosp = hosp;
+        existing.name = hosp.name;
+        existing.lat = hosp.lat;
+        existing.lng = hosp.lng;
         continue;
       }
 
       const initialVariant: PinVariant = 'compact';
       const entry: MarkerEntry = {
+        id: hosp.id,
+        name: hosp.name,
+        lat: hosp.lat,
+        lng: hosp.lng,
         hosp,
         variant: initialVariant,
         align: 'center',
+        baseVariant: initialVariant,
+        baseAlign: 'center',
         renderedName: hosp.name,
         marker: L.marker([hosp.lat, hosp.lng], {
           icon: createPinIcon(hosp.name, initialVariant, 'center'),
@@ -328,7 +298,7 @@ export function InteractiveMap({
     }
 
     relayoutMarkers();
-  }, [hospitals, selectedHospital, highlightedHospitalId, relayoutMarkers]);
+  }, [hospitals, selectedHospital, relayoutMarkers]);
 
   // 선택된 병원 변경 시 부드럽게 이동
   useEffect(() => {
