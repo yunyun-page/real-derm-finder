@@ -9,16 +9,28 @@ function parseOptionalNumber(value: string | null): number | null {
 }
 
 async function handleHealth(request: Request, env: Env): Promise<Response> {
-  const [cached, syncState] = await Promise.all([
-    readCachedDermatologists(env.SKIN_KV),
-    readSyncState(env.SKIN_KV),
-  ]);
+  const syncState = await readSyncState(env.SKIN_KV);
+  const hasCachedCount =
+    typeof syncState?.cachedCount === 'number' && Number.isFinite(syncState.cachedCount);
+
+  let cachedCount: number;
+  let updatedAt: string | null;
+
+  if (hasCachedCount && syncState) {
+    cachedCount = syncState.cachedCount!;
+    updatedAt = syncState.lastSuccessAt ?? null;
+  } else {
+    const cached = await readCachedDermatologists(env.SKIN_KV);
+    cachedCount = cached?.hospitals.length ?? 0;
+    updatedAt = cached?.updatedAt ?? null;
+  }
+
   return jsonWithCors(
     {
       status: 'ok',
       service: 'real-derm-finder',
-      cachedCount: cached?.hospitals.length ?? 0,
-      updatedAt: cached?.updatedAt ?? null,
+      cachedCount,
+      updatedAt,
       syncState: syncState
         ? {
             retryCount: syncState.retryCount,

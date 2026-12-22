@@ -1,26 +1,26 @@
 export function getCorsHeaders(request: Request, allowedOrigins?: string): Record<string, string> {
-  const origin = request.headers.get('Origin') || '*';
-  let allowOrigin = '*';
+  const origin = request.headers.get('Origin')?.trim() || null;
+  const list = (allowedOrigins ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
 
-  if (allowedOrigins && allowedOrigins !== '*') {
-    const list = allowedOrigins
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
-    if (list.includes(origin)) {
-      allowOrigin = origin;
-    } else if (list.length > 0) {
-      allowOrigin = list[0];
-    }
-  }
-
-  return {
-    'Access-Control-Allow-Origin': allowOrigin,
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Headers': 'Accept, Content-Type',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
+
+  if (origin) {
+    if (list.includes(origin)) {
+      headers['Access-Control-Allow-Origin'] = origin;
+    } else if (list.includes('*')) {
+      headers['Access-Control-Allow-Origin'] = '*';
+    }
+  }
+
+  return headers;
 }
 
 export function handlePreflight(request: Request, allowedOrigins?: string): Response {

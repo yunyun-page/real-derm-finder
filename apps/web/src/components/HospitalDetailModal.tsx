@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 import { type Hospital, sanitizePhoneForTel } from '@real-derm-finder/shared';
 import { formatDistance } from '../utils/location';
 import {
@@ -16,6 +16,8 @@ interface HospitalDetailModalProps {
   onCopyAddress: (address: string) => void;
   onShareHospital: (hosp: Hospital) => void;
   onClose: () => void;
+  toast?: ReactNode;
+  triggerRef?: RefObject<HTMLElement | null>;
 }
 
 export function HospitalDetailModal({
@@ -23,53 +25,34 @@ export function HospitalDetailModal({
   onCopyAddress,
   onShareHospital,
   onClose,
+  toast,
+  triggerRef,
 }: HospitalDetailModalProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!hospital) return;
+    const dialog = dialogRef.current;
+    if (!hospital || !dialog) return;
 
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    const sheet = sheetRef.current;
-    sheet?.focus();
+    const previouslyFocused =
+      triggerRef?.current ??
+      (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+    sheetRef.current?.focus({ preventScroll: true });
 
     const prevOverflow = document.body.style.overflow;
     const prevScrollX = window.scrollX;
     const prevScrollY = window.scrollY;
     document.body.style.overflow = 'hidden';
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-        return;
-      }
-
-      // 모달 내부에서만 포커스가 순환하도록 랩핑합니다. (aria-modal 대응)
-      if (e.key !== 'Tab' || !sheet) return;
-
-      const focusables = Array.from(
-        sheet.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        )
-      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
-
-      if (focusables.length === 0) return;
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement;
-
-      if (e.shiftKey && (active === first || active === sheet)) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-
     return () => {
+      if (dialog.open) {
+        dialog.close();
+      }
       document.body.style.overflow = prevOverflow;
       if (window.scrollX !== prevScrollX || window.scrollY !== prevScrollY) {
         const prevScrollBehavior = document.documentElement.style.scrollBehavior;
@@ -77,14 +60,13 @@ export function HospitalDetailModal({
         window.scrollTo(prevScrollX, prevScrollY);
         document.documentElement.style.scrollBehavior = prevScrollBehavior;
       }
-      window.removeEventListener('keydown', handleKeyDown);
 
       // 닫은 뒤에는 원래 트리거(카드/지도 핀)로 포커스를 돌려보냅니다.
       if (previouslyFocused && document.contains(previouslyFocused)) {
         previouslyFocused.focus({ preventScroll: true });
       }
     };
-  }, [hospital, onClose]);
+  }, [hospital, triggerRef]);
 
   if (!hospital) return null;
 
@@ -92,18 +74,24 @@ export function HospitalDetailModal({
   const naverMapUrl = `https://map.naver.com/v5/search/${encodeURIComponent(hospital.name)}`;
 
   return (
-    <div
+    <dialog
+      ref={dialogRef}
       className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
       aria-labelledby="hospital-modal-title"
-      onClick={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
     >
       <div
         ref={sheetRef}
         tabIndex={-1}
         className="modal-sheet glass-panel-strong"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-drag-handle" aria-hidden="true" />
         <div className="modal-header">
@@ -258,6 +246,7 @@ export function HospitalDetailModal({
         </div>
         </div>
       </div>
-    </div>
+      {toast}
+    </dialog>
   );
 }

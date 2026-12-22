@@ -67,6 +67,8 @@ export function HospitalCard({
         <button
           type="button"
           className="glass-btn-primary card-detail-btn"
+          aria-label={`${hospital.name} 상세 진료 정보`}
+          aria-haspopup="dialog"
           onClick={(e) => {
             e.stopPropagation();
             onSelect(hospital);
