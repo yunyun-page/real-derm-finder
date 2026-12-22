@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback, useRef, useDeferredValue } from 'react';
+import { Suspense, lazy, useState, useMemo, useEffect, useCallback, useRef, useDeferredValue } from 'react';
 import type { Hospital, SortOption, ViewMode } from '@real-derm-finder/shared';
 import { sanitizePhoneForTel } from '@real-derm-finder/shared';
 import { AmbientBackground } from './components/AmbientBackground';
@@ -6,8 +6,8 @@ import { Header } from './components/Header';
 import { FilterBar } from './components/FilterBar';
 import { HospitalCard } from './components/HospitalCard';
 import { HospitalCardSkeleton } from './components/HospitalCardSkeleton';
-import { InteractiveMap } from './components/InteractiveMap';
 import { HospitalDetailModal } from './components/HospitalDetailModal';
+import { useIsDesktop } from './hooks/useIsDesktop';
 import { useTheme } from './hooks/useTheme';
 import { useToast } from './hooks/useToast';
 import { calculateDistance, formatDistance, reverseGeocode, getRegionCoords } from './utils/location';
@@ -18,6 +18,18 @@ import {
   findFallbackHospitalById,
   loadFallbackHospitals,
 } from './services/hira';
+
+const InteractiveMap = lazy(() =>
+  import('./components/InteractiveMap').then((mod) => ({ default: mod.InteractiveMap }))
+);
+
+function MapPlaceholder() {
+  return (
+    <div className="map-glass-frame" role="status" aria-busy="true" aria-label="지도 불러오는 중">
+      <div className="map-overlay-pill glass-pill">지도 불러오는 중...</div>
+    </div>
+  );
+}
 
 const DEFAULT_COORDS = {
   lat: 37.5665,
@@ -120,6 +132,7 @@ function getInitialDeepLinkHospitalId(): string | null {
 }
 
 export function App() {
+  const isDesktop = useIsDesktop();
   const { themePreference, setThemePreference } = useTheme();
   const { toastMessage, toastAction, toastKey, showToast, handleToastAction } = useToast();
   const listScrollRef = useRef<HTMLDivElement>(null);
@@ -727,7 +740,7 @@ export function App() {
               />
 
               {/* 모바일 지도 패널: 목록과 분리되어 화면을 채우고, 선택 병원 미리보기를 하단에 표시합니다. */}
-              {viewMode === 'map' && (
+              {!isDesktop && viewMode === 'map' && (
                 <div
                   id="panel-map"
                   role="tabpanel"
@@ -735,15 +748,17 @@ export function App() {
                   className="map-column is-mobile-visible mobile-map-panel"
                 >
                   <div className="map-sticky-inner">
-                    <InteractiveMap
-                      hospitals={filteredHospitals}
-                      selectedHospital={selectedHospital}
-                      highlightedHospitalId={hoveredHospitalId}
-                      onSelectHospital={handleSelectHospitalOnMobileMap}
-                      userCoords={userCoords}
-                      focusCoords={mapFocusCoords}
-                      locationName={locationName}
-                    />
+                    <Suspense fallback={<MapPlaceholder />}>
+                      <InteractiveMap
+                        hospitals={filteredHospitals}
+                        selectedHospital={selectedHospital}
+                        highlightedHospitalId={hoveredHospitalId}
+                        onSelectHospital={handleSelectHospitalOnMobileMap}
+                        userCoords={userCoords}
+                        focusCoords={mapFocusCoords}
+                        locationName={locationName}
+                      />
+                    </Suspense>
                   </div>
                   {selectedHospital && (
                     <div className="glass-panel-strong mobile-map-sheet" aria-live="polite">
@@ -964,19 +979,23 @@ export function App() {
             </section>
 
             {/* 데스크톱 스플릿 우측 지도 패널 */}
-            <aside className="map-column" aria-label="주변 피부과 지도">
-              <div className="map-sticky-inner">
-                <InteractiveMap
-                  hospitals={filteredHospitals}
-                  selectedHospital={selectedHospital}
-                  highlightedHospitalId={hoveredHospitalId}
-                  onSelectHospital={handleSelectHospital}
-                  userCoords={userCoords}
-                  focusCoords={mapFocusCoords}
-                  locationName={locationName}
-                />
-              </div>
-            </aside>
+            {isDesktop && (
+              <aside className="map-column" aria-label="주변 피부과 지도">
+                <div className="map-sticky-inner">
+                  <Suspense fallback={<MapPlaceholder />}>
+                    <InteractiveMap
+                      hospitals={filteredHospitals}
+                      selectedHospital={selectedHospital}
+                      highlightedHospitalId={hoveredHospitalId}
+                      onSelectHospital={handleSelectHospital}
+                      userCoords={userCoords}
+                      focusCoords={mapFocusCoords}
+                      locationName={locationName}
+                    />
+                  </Suspense>
+                </div>
+              </aside>
+            )}
           </main>
         </div>
 

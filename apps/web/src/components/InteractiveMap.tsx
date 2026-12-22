@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import './InteractiveMap.css';
 import type { Hospital } from '@real-derm-finder/shared';
 import { CrosshairIcon, MinusIcon, PlusIcon } from './icons';
 
