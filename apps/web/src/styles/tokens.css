@@ -18,7 +18,7 @@
   --color-text-strong: #181c1c;
   --color-text-default: #181c1c;
   --color-text-subtle: #3f4949;
-  --color-text-hint: #6f7979;
+  --color-text-hint: #5a6464;
   --color-text-disabled: #a8b0af;
   --color-text-inverse: #ffffff;
 
@@ -39,7 +39,7 @@
   --glass-bg-hover: #eceeee;
   --glass-bg-fallback: #ffffff;
 
-  --glass-border: #bec9c8;
+  --glass-border: #768483;
   --glass-border-subtle: #d8dbda;
   --glass-border-strong: #005154;
   --glass-highlight: 0 0 0 rgba(0, 0, 0, 0);
@@ -52,18 +52,18 @@
   --glass-shadow-modal: 0 8px 24px rgba(24, 28, 28, 0.2);
 
   --glass-input-bg: #f1f4f4;
-  --glass-input-border: #bec9c8;
+  --glass-input-border: #768483;
   /* 전문의 배지: secondary-container 틴트 */
   --glass-badge-bg: #cae8e9;
   --glass-badge-border: #cae8e9;
-  --glass-badge-text: #4e696a;
+  --glass-badge-text: #2e4b4c;
 
   /* 거리 배지: surface-container-low 위 on-surface-variant */
   --glass-dist-bg: #f1f4f4;
   --glass-dist-text: #3f4949;
 
   --glass-btn-bg: #ffffff;
-  --glass-btn-border: #bec9c8;
+  --glass-btn-border: #768483;
   --glass-btn-text: #181c1c;
 
   --color-btn-kakao-bg: #fee500;
@@ -106,7 +106,7 @@
   --color-text-strong: #e0e3e3;
   --color-text-default: #e0e3e3;
   --color-text-subtle: #bec9c8;
-  --color-text-hint: #889393;
+  --color-text-hint: #94a0a0;
   --color-text-disabled: #5f6a6a;
   --color-text-inverse: #181c1c;
 
@@ -127,7 +127,7 @@
   --glass-bg-hover: #272b2b;
   --glass-bg-fallback: #181c1c;
 
-  --glass-border: #3f4949;
+  --glass-border: #697777;
   --glass-border-subtle: #272b2b;
   --glass-border-strong: #87d3d6;
   --glass-highlight: 0 0 0 rgba(0, 0, 0, 0);
@@ -140,16 +140,16 @@
   --glass-shadow-modal: 0 8px 24px rgba(0, 0, 0, 0.48);
 
   --glass-input-bg: #1c2020;
-  --glass-input-border: #3f4949;
+  --glass-input-border: #697777;
   --glass-badge-bg: #304b4c;
   --glass-badge-border: #304b4c;
-  --glass-badge-text: #9ebbbb;
+  --glass-badge-text: #b6d2d2;
 
   --glass-dist-bg: #1c2020;
   --glass-dist-text: #bec9c8;
 
   --glass-btn-bg: #1c2020;
-  --glass-btn-border: #3f4949;
+  --glass-btn-border: #697777;
   --glass-btn-text: #e0e3e3;
 
   --color-btn-kakao-bg: #fee500;

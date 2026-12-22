@@ -763,6 +763,10 @@
   color: var(--color-text-hint);
 }
 
+.dropdown-item.is-selected .dropdown-item-desc {
+  color: var(--glass-badge-text);
+}
+
 .custom-radius-box {
   display: flex;
   align-items: center;
