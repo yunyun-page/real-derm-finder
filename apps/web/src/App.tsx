@@ -8,6 +8,7 @@ import { HospitalCard } from './components/HospitalCard';
 import { HospitalCardSkeleton } from './components/HospitalCardSkeleton';
 import { InteractiveMap } from './components/InteractiveMap';
 import { HospitalDetailModal } from './components/HospitalDetailModal';
+import { Toast } from './components/Toast';
 import { useTheme } from './hooks/useTheme';
 import { useToast } from './hooks/useToast';
 import { calculateDistance, formatDistance, reverseGeocode, getRegionCoords } from './utils/location';
@@ -121,7 +122,16 @@ function getInitialDeepLinkHospitalId(): string | null {
 
 export function App() {
   const { themePreference, setThemePreference } = useTheme();
-  const { toastMessage, toastAction, toastKey, showToast, handleToastAction } = useToast();
+  const {
+    toastMessage,
+    toastAction,
+    toastKey,
+    showToast,
+    dismissToast,
+    pauseToast,
+    resumeToast,
+    handleToastAction,
+  } = useToast();
   const listScrollRef = useRef<HTMLDivElement>(null);
 
   const [initialDeepLinkId] = useState<string | null>(getInitialDeepLinkHospitalId);
@@ -745,47 +755,49 @@ export function App() {
                       locationName={locationName}
                     />
                   </div>
-                  {selectedHospital && (
-                    <div className="glass-panel-strong mobile-map-sheet" aria-live="polite">
-                      <div className="mobile-map-sheet-handle" aria-hidden="true" />
-                      <div className="mobile-map-sheet-top">
-                        <div className="mobile-map-sheet-badges">
-                          <span className="specialist-badge">
-                            피부과 전문의 <strong>{selectedHospital.specialistCount}명</strong>
-                          </span>
-                          {selectedHospital.distance !== undefined && (
-                            <span className="distance-badge">
-                              내 위치에서 {formatDistance(selectedHospital.distance)}
+                  <div className="mobile-map-sheet-region" aria-live="polite" aria-atomic="true">
+                    {selectedHospital && (
+                      <div className="glass-panel-strong mobile-map-sheet">
+                        <div className="mobile-map-sheet-handle" aria-hidden="true" />
+                        <div className="mobile-map-sheet-top">
+                          <div className="mobile-map-sheet-badges">
+                            <span className="specialist-badge">
+                              피부과 전문의 <strong>{selectedHospital.specialistCount}명</strong>
                             </span>
-                          )}
+                            {selectedHospital.distance !== undefined && (
+                              <span className="distance-badge">
+                                내 위치에서 {formatDistance(selectedHospital.distance)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="mobile-map-sheet-info">
+                          <h3 className="mobile-map-sheet-name">{selectedHospital.name}</h3>
+                          <p className="mobile-map-sheet-address">
+                            {selectedHospital.address}
+                            {selectedHospital.stationInfo ? ` · ${selectedHospital.stationInfo}` : ''}
+                          </p>
+                        </div>
+                        <div className="mobile-map-sheet-actions">
+                          <a
+                            href={`tel:${sanitizePhoneForTel(selectedHospital.tel)}`}
+                            className="glass-btn mobile-map-sheet-btn"
+                            aria-label={`${selectedHospital.name}에 전화 문의`}
+                          >
+                            <PhoneIcon size={16} />
+                            <span>전화 문의</span>
+                          </a>
+                          <button
+                            type="button"
+                            className="glass-btn-primary mobile-map-sheet-btn"
+                            onClick={() => handleSelectHospital(selectedHospital)}
+                          >
+                            상세 진료 정보
+                          </button>
                         </div>
                       </div>
-                      <div className="mobile-map-sheet-info">
-                        <h3 className="mobile-map-sheet-name">{selectedHospital.name}</h3>
-                        <p className="mobile-map-sheet-address">
-                          {selectedHospital.address}
-                          {selectedHospital.stationInfo ? ` · ${selectedHospital.stationInfo}` : ''}
-                        </p>
-                      </div>
-                      <div className="mobile-map-sheet-actions">
-                        <a
-                          href={`tel:${sanitizePhoneForTel(selectedHospital.tel)}`}
-                          className="glass-btn mobile-map-sheet-btn"
-                          aria-label={`${selectedHospital.name}에 전화 문의`}
-                        >
-                          <PhoneIcon size={16} />
-                          <span>전화 문의</span>
-                        </a>
-                        <button
-                          type="button"
-                          className="glass-btn-primary mobile-map-sheet-btn"
-                          onClick={() => handleSelectHospital(selectedHospital)}
-                        >
-                          상세 진료 정보
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -832,6 +844,9 @@ export function App() {
                   </button>
                 </div>
               )}
+              <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+                {isLoadingHospitals ? '병원 목록을 불러오는 중입니다.' : ''}
+              </div>
               {isLoadingHospitals ? (
                 <div className="hospital-list" aria-busy="true" aria-label="병원 목록 불러오는 중">
                   <HospitalCardSkeleton />
@@ -980,21 +995,15 @@ export function App() {
           </main>
         </div>
 
-        {toastMessage && (
-          <div
-            key={toastKey}
-            className={`glass-toast ${toastAction ? 'is-action' : ''}`}
-            role="status"
-            aria-live="polite"
-          >
-            <span className="glass-toast-text">{toastMessage}</span>
-            {toastAction && (
-              <button type="button" className="glass-toast-action" onClick={handleToastAction}>
-                {toastAction.label}
-              </button>
-            )}
-          </div>
-        )}
+        <Toast
+          message={toastMessage}
+          action={toastAction}
+          toastKey={toastKey}
+          onAction={handleToastAction}
+          onDismiss={dismissToast}
+          onPause={pauseToast}
+          onResume={resumeToast}
+        />
 
         <HospitalDetailModal
           hospital={isDetailOpen ? selectedHospital : null}
