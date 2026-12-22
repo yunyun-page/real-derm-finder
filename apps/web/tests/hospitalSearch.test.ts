@@ -109,19 +109,12 @@ function runNewPipeline(
 function makeHospital(overrides: Partial<Hospital> & { id: string; name: string }): Hospital {
   return {
     specialistCount: 1,
-    doctors: [],
     category: '피부과 전문의 의원',
     address: '서울특별시 강남구 테헤란로 100',
     addressDetail: '3층',
     lat: 37.5,
     lng: 127.03,
     tel: '02-0000-0000',
-    openingHours: '',
-    isOpen: true,
-    specialties: [],
-    treatments: [],
-    hasInsuranceClaim: false,
-    parking: false,
     stationInfo: '강남역 인근',
     ...overrides,
   };

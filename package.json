@@ -11,9 +11,10 @@
     "dev:web": "npm run dev --workspace=@real-derm-finder/web",
     "cf:types": "npm run cf:types --workspace=@real-derm-finder/web",
     "typecheck": "npm run typecheck --workspace=@real-derm-finder/shared && npm run typecheck --workspace=@real-derm-finder/web",
-    "test": "npm run test --workspace=@real-derm-finder/web",
+    "test": "npm run test --workspace=@real-derm-finder/web && node --test apps/web/tests/*.test.mjs",
     "lint": "oxlint",
     "build": "npm run build --workspace=@real-derm-finder/web",
+    "verify:build": "node scripts/verify-web-build.mjs",
     "deploy:dry-run": "npm run deploy:dry-run --workspace=@real-derm-finder/web",
     "deploy:web": "npm run deploy --workspace=@real-derm-finder/web",
     "deploy": "npm run deploy:web"

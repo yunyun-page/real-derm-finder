@@ -16,13 +16,10 @@ function hydrateFallbackHospital(h: Hospital, userLat: number, userLng: number):
   return {
     ...h,
     distance: dist,
-    isOpen: true,
-    hasInsuranceClaim: false,
-    parking: false,
   };
 }
 
-// 폴백 데이터(약 500KB)는 메인 번들에 넣지 않고 공개 에셋으로 분리해 필요할 때만 불러옵니다.
+// 폴백 데이터(약 380KB)는 메인 번들에 넣지 않고 공개 에셋으로 분리해 필요할 때만 불러옵니다.
 let fallbackCache: Hospital[] | null = null;
 let fallbackPromise: Promise<Hospital[]> | null = null;
 
