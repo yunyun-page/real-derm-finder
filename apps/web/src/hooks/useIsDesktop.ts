@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
+const DESKTOP_MEDIA_QUERY = '(min-width: 1024px) and (min-height: 600px)';
 
 function subscribe(onStoreChange: () => void): () => void {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {

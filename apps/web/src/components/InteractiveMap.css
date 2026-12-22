@@ -16,7 +16,7 @@
   background: var(--glass-bg-strong) !important;
   color: var(--color-text-hint) !important;
   border-top-left-radius: 4px;
-  font-size: 12px !important;
+  font-size: var(--text-sm) !important;
 }
 
 .leaflet-control-attribution a {

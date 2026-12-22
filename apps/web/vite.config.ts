@@ -10,4 +10,26 @@ export default defineConfig({
       configPath: './wrangler.jsonc',
     }),
   ],
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              groups: [
+                {
+                  name: 'vendor-react',
+                  test: /node_modules[\\/](react|react-dom)[\\/]/,
+                },
+                {
+                  name: 'vendor-leaflet',
+                  test: /node_modules[\\/]leaflet[\\/]/,
+                },
+              ],
+            },
+          },
+        },
+      },
+    },
+  },
 });
