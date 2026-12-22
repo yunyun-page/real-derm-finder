@@ -116,12 +116,12 @@ export function FilterBar({
   return (
     <div className="filter-bar">
       <div className="filter-summary">
-        <div className="filter-title">
+        <h2 className="filter-title">
           {titleText}
           <span className="filter-count" aria-hidden="true">
             {resultCount}곳
           </span>
-        </div>
+        </h2>
         {/* 검색·필터 변경 시 결과 수를 스크린리더에 알립니다. */}
         <span className="sr-only" role="status" aria-live="polite">
           {titleText} 검색 결과 {resultCount}곳
