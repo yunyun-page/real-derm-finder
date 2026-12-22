@@ -242,6 +242,7 @@ async function main() {
     retryAfter: null,
     retryCount: 0,
     lastError: null,
+    cachedCount: hospitals.length,
   };
 
   const rootDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
