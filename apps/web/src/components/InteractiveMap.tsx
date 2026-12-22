@@ -8,6 +8,7 @@ const TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 const MAX_RENDERED_MARKERS = 120;
+const CLUSTER_DISTANCE_PX = 34;
 
 /** "움직임 줄이기" 설정 사용자는 지도 이동 애니메이션 없이 즉시 이동합니다. */
 function shouldAnimateMap(): boolean {
@@ -41,8 +42,8 @@ function createPinIcon(name: string, variant: PinVariant, align: PinAlign): L.Di
     return L.divIcon({
       className: 'derm-pin-wrapper derm-pin-wrapper--compact',
       html: '<div class="derm-pin-compact" aria-hidden="true"></div>',
-      iconSize: [40, 40],
-      iconAnchor: [20, 20],
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
     });
   }
 
@@ -54,8 +55,19 @@ function createPinIcon(name: string, variant: PinVariant, align: PinAlign): L.Di
   return L.divIcon({
     className: 'derm-pin-wrapper',
     html: `<div class="${classes.join(' ')}"><span class="derm-pin-label">${escapeHtml(name)}</span></div>`,
-    iconSize: [40, 40],
-    iconAnchor: [20, 40],
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+  });
+}
+
+function createClusterIcon(count: number, hasSelected: boolean): L.DivIcon {
+  const classes = ['derm-pin-cluster'];
+  if (hasSelected) classes.push('derm-pin-cluster--selected');
+  return L.divIcon({
+    className: 'derm-pin-wrapper derm-pin-wrapper--cluster',
+    html: `<div class="${classes.join(' ')}" aria-hidden="true">${count}</div>`,
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
   });
 }
 
@@ -65,12 +77,61 @@ function getPinZIndexOffset(variant: PinVariant): number {
   return 100;
 }
 
+function syncHospitalMarkerAccessibility(
+  marker: L.Marker,
+  hosp: Hospital,
+  isSelected: boolean,
+  isActiveTabStop: boolean,
+): HTMLElement | null {
+  const el = marker.getElement();
+  if (!el) return null;
+  el.setAttribute('role', 'button');
+  el.setAttribute('aria-label', `${hosp.name}, 상세 정보 보기`);
+  el.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+  el.tabIndex = isActiveTabStop ? 0 : -1;
+  return el;
+}
+
+function syncClusterMarkerAccessibility(
+  marker: L.Marker,
+  count: number,
+  atMaxZoom: boolean,
+  isActiveTabStop: boolean,
+): HTMLElement | null {
+  const el = marker.getElement();
+  if (!el) return null;
+  el.setAttribute('role', 'button');
+  el.setAttribute(
+    'aria-label',
+    atMaxZoom ? `피부과 ${count}곳 묶음, 병원 선택하기` : `피부과 ${count}곳 묶음, 확대해서 보기`,
+  );
+  el.removeAttribute('aria-pressed');
+  el.tabIndex = isActiveTabStop ? 0 : -1;
+  return el;
+}
+
 interface MarkerEntry {
   hosp: Hospital;
   marker: L.Marker;
   variant: PinVariant;
   align: PinAlign;
   renderedName: string;
+}
+
+interface InteractiveMarkerItem {
+  key: string;
+  el: HTMLElement;
+  pt: L.Point;
+  activate: () => void;
+}
+
+interface ClusterGroup {
+  entries: MarkerEntry[];
+  pt: L.Point;
+  latSum: number;
+  lngSum: number;
+  hasSelected: boolean;
+  hasHighlighted: boolean;
 }
 
 interface LabelBox {
@@ -92,7 +153,11 @@ export function InteractiveMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const clusterLayerRef = useRef<L.LayerGroup | null>(null);
   const markerEntriesRef = useRef<Map<string, MarkerEntry>>(new Map());
+  const interactiveItemsRef = useRef<InteractiveMarkerItem[]>([]);
+  const activeMarkerKeyRef = useRef<string | null>(null);
+  const clusterCycleIndexRef = useRef<Map<string, number>>(new Map());
   const userMarkerRef = useRef<L.Marker | null>(null);
   const onSelectRef = useRef(onSelectHospital);
   const initialFocusRef = useRef(focusCoords);
@@ -110,7 +175,9 @@ export function InteractiveMap({
 
   const relayoutMarkers = useCallback(() => {
     const map = mapRef.current;
-    if (!map) return;
+    const markersLayer = markersLayerRef.current;
+    const clusterLayer = clusterLayerRef.current;
+    if (!map || !markersLayer || !clusterLayer) return;
 
     const { x: mapWidth, y: mapHeight } = map.getSize();
     if (mapWidth <= 0 || mapHeight <= 0) return;
@@ -126,75 +193,245 @@ export function InteractiveMap({
       return bHigh - aHigh;
     });
 
-    const placedBoxes: LabelBox[] = [];
-
+    // 1. 화면 좌표 기준 근접 핀 클러스터링 (겹침 방지 및 WCAG 2.5.8 최소 타깃 간격 확보)
+    const groups: ClusterGroup[] = [];
     for (const entry of entries) {
-      const isHighlighted = entry.hosp.id === selectedId || entry.hosp.id === highlightedId;
       const pt = map.latLngToContainerPoint([entry.hosp.lat, entry.hosp.lng]);
+      const isSelected = entry.hosp.id === selectedId;
+      const isHighlighted = isSelected || entry.hosp.id === highlightedId;
 
-      const maxLabelWidth = isHighlighted ? 210 : 132;
-      const pillWidth = Math.min(maxLabelWidth + 32, Math.max(76, entry.hosp.name.length * 12 + 34));
-      const pillHeight = 30;
-
-      let align: PinAlign = 'center';
-      let boxLeft = pt.x - pillWidth / 2;
-      let boxRight = pt.x + pillWidth / 2;
-
-      if (boxLeft < 10) {
-        align = 'left';
-        boxLeft = pt.x - 12;
-        boxRight = boxLeft + pillWidth;
-      } else if (boxRight > mapWidth - 10) {
-        align = 'right';
-        boxRight = pt.x + 12;
-        boxLeft = boxRight - pillWidth;
-      }
-
-      const boxBottom = pt.y - 6;
-      const boxTop = boxBottom - pillHeight;
-
-      let variant: PinVariant;
-      if (isHighlighted) {
-        variant = 'selected';
-        placedBoxes.push({ left: boxLeft, top: boxTop, right: boxRight, bottom: boxBottom });
-      } else {
-        const inOverlayPill = boxTop < 58 && boxLeft < Math.min(mapWidth - 68, 260);
-        const inMapControls = boxTop < 154 && boxRight > mapWidth - 66;
-        const outOfBounds =
-          pt.x < 12 ||
-          pt.x > mapWidth - 12 ||
-          boxTop < 8 ||
-          pt.y > mapHeight - 8 ||
-          boxLeft < 4 ||
-          boxRight > mapWidth - 4;
-        const overlaps = placedBoxes.some(
-          (b) =>
-            boxLeft - 6 < b.right &&
-            boxRight + 6 > b.left &&
-            boxTop - 4 < b.bottom &&
-            boxBottom + 4 > b.top
-        );
-
-        if (inOverlayPill || inMapControls || outOfBounds || overlaps) {
-          variant = 'compact';
-          align = 'center';
-        } else {
-          variant = 'label';
-          placedBoxes.push({ left: boxLeft, top: boxTop, right: boxRight, bottom: boxBottom });
+      let matched: ClusterGroup | null = null;
+      for (const group of groups) {
+        if (
+          Math.abs(pt.x - group.pt.x) < CLUSTER_DISTANCE_PX &&
+          Math.abs(pt.y - group.pt.y) < CLUSTER_DISTANCE_PX
+        ) {
+          matched = group;
+          break;
         }
       }
 
-      if (
-        entry.variant !== variant ||
-        entry.align !== align ||
-        entry.renderedName !== entry.hosp.name
-      ) {
-        entry.marker.setIcon(createPinIcon(entry.hosp.name, variant, align));
-        entry.marker.setZIndexOffset(getPinZIndexOffset(variant));
-        entry.variant = variant;
-        entry.align = align;
-        entry.renderedName = entry.hosp.name;
+      if (matched) {
+        matched.entries.push(entry);
+        matched.latSum += entry.hosp.lat;
+        matched.lngSum += entry.hosp.lng;
+        matched.hasSelected = matched.hasSelected || isSelected;
+        matched.hasHighlighted = matched.hasHighlighted || isHighlighted;
+        const count = matched.entries.length;
+        matched.pt = map.latLngToContainerPoint([matched.latSum / count, matched.lngSum / count]);
+      } else {
+        groups.push({
+          entries: [entry],
+          pt,
+          latSum: entry.hosp.lat,
+          lngSum: entry.hosp.lng,
+          hasSelected: isSelected,
+          hasHighlighted: isHighlighted,
+        });
       }
+    }
+
+    // 중심점 이동으로 인해 다시 가까워진 그룹 병합
+    let merged = true;
+    while (merged) {
+      merged = false;
+      for (let i = 0; i < groups.length; i++) {
+        for (let j = i + 1; j < groups.length; j++) {
+          const gi = groups[i];
+          const gj = groups[j];
+          if (
+            Math.abs(gi.pt.x - gj.pt.x) < CLUSTER_DISTANCE_PX &&
+            Math.abs(gi.pt.y - gj.pt.y) < CLUSTER_DISTANCE_PX
+          ) {
+            gi.entries.push(...gj.entries);
+            gi.latSum += gj.latSum;
+            gi.lngSum += gj.lngSum;
+            gi.hasSelected = gi.hasSelected || gj.hasSelected;
+            gi.hasHighlighted = gi.hasHighlighted || gj.hasHighlighted;
+            const count = gi.entries.length;
+            gi.pt = map.latLngToContainerPoint([gi.latSum / count, gi.lngSum / count]);
+            groups.splice(j, 1);
+            merged = true;
+            break;
+          }
+        }
+        if (merged) break;
+      }
+    }
+
+    // 2. 클러스터 레이어 초기화 및 개별/클러스터 마커 배치
+    clusterLayer.clearLayers();
+    const placedBoxes: LabelBox[] = [];
+    const nextInteractiveItems: InteractiveMarkerItem[] = [];
+    const maxZoom = map.getMaxZoom();
+    const atMaxZoom = map.getZoom() >= maxZoom;
+
+    for (const group of groups) {
+      if (group.entries.length === 1) {
+        const entry = group.entries[0];
+        if (!markersLayer.hasLayer(entry.marker)) {
+          entry.marker.addTo(markersLayer);
+        }
+
+        const isSelected = entry.hosp.id === selectedId;
+        const isHighlighted = isSelected || entry.hosp.id === highlightedId;
+        const pt = group.pt;
+
+        const maxLabelWidth = isHighlighted ? 210 : 132;
+        const pillWidth = Math.min(maxLabelWidth + 32, Math.max(76, entry.hosp.name.length * 12 + 34));
+        const pillHeight = 30;
+
+        let align: PinAlign = 'center';
+        let boxLeft = pt.x - pillWidth / 2;
+        let boxRight = pt.x + pillWidth / 2;
+
+        if (boxLeft < 10) {
+          align = 'left';
+          boxLeft = pt.x - 12;
+          boxRight = boxLeft + pillWidth;
+        } else if (boxRight > mapWidth - 10) {
+          align = 'right';
+          boxRight = pt.x + 12;
+          boxLeft = boxRight - pillWidth;
+        }
+
+        const boxBottom = pt.y - 6;
+        const boxTop = boxBottom - pillHeight;
+
+        let variant: PinVariant;
+        if (isHighlighted) {
+          variant = 'selected';
+          placedBoxes.push({ left: boxLeft, top: boxTop, right: boxRight, bottom: boxBottom });
+        } else {
+          const inOverlayPill = boxTop < 58 && boxLeft < Math.min(mapWidth - 68, 260);
+          const inMapControls = boxTop < 154 && boxRight > mapWidth - 66;
+          const outOfBounds =
+            pt.x < 12 ||
+            pt.x > mapWidth - 12 ||
+            boxTop < 8 ||
+            pt.y > mapHeight - 8 ||
+            boxLeft < 4 ||
+            boxRight > mapWidth - 4;
+          const overlaps = placedBoxes.some(
+            (b) =>
+              boxLeft - 6 < b.right &&
+              boxRight + 6 > b.left &&
+              boxTop - 4 < b.bottom &&
+              boxBottom + 4 > b.top,
+          );
+
+          if (inOverlayPill || inMapControls || outOfBounds || overlaps) {
+            variant = 'compact';
+            align = 'center';
+          } else {
+            variant = 'label';
+            placedBoxes.push({ left: boxLeft, top: boxTop, right: boxRight, bottom: boxBottom });
+          }
+        }
+
+        if (
+          entry.variant !== variant ||
+          entry.align !== align ||
+          entry.renderedName !== entry.hosp.name
+        ) {
+          entry.marker.setIcon(createPinIcon(entry.hosp.name, variant, align));
+          entry.marker.setZIndexOffset(getPinZIndexOffset(variant));
+          entry.variant = variant;
+          entry.align = align;
+          entry.renderedName = entry.hosp.name;
+        }
+
+        const el = syncHospitalMarkerAccessibility(entry.marker, entry.hosp, isSelected, false);
+        if (el) {
+          nextInteractiveItems.push({
+            key: `hosp:${entry.hosp.id}`,
+            el,
+            pt,
+            activate: () => onSelectRef.current(entry.hosp),
+          });
+        }
+      } else {
+        // 클러스터에 속한 개별 병원 마커 숨기기
+        for (const entry of group.entries) {
+          if (markersLayer.hasLayer(entry.marker)) {
+            markersLayer.removeLayer(entry.marker);
+          }
+        }
+
+        const count = group.entries.length;
+        const centerLat = group.latSum / count;
+        const centerLng = group.lngSum / count;
+        const clusterKey = `cluster:${group.entries
+          .map((e) => e.hosp.id)
+          .sort()
+          .join(',')}`;
+
+        const activateCluster = () => {
+          const currentMap = mapRef.current;
+          if (!currentMap) return;
+          const currentZoom = currentMap.getZoom();
+          const currentMaxZoom = currentMap.getMaxZoom();
+
+          if (currentZoom >= currentMaxZoom) {
+            const nextIdx = (clusterCycleIndexRef.current.get(clusterKey) ?? 0) % group.entries.length;
+            clusterCycleIndexRef.current.set(clusterKey, (nextIdx + 1) % group.entries.length);
+            onSelectRef.current(group.entries[nextIdx].hosp);
+            return;
+          }
+
+          const bounds = L.latLngBounds(group.entries.map((e) => [e.hosp.lat, e.hosp.lng] as [number, number]));
+          const animate = shouldAnimateMap();
+          if (bounds.getNorthEast().equals(bounds.getSouthWest())) {
+            currentMap.setView([centerLat, centerLng], Math.min(currentZoom + 2, currentMaxZoom), { animate });
+          } else {
+            const targetZoom = Math.min(
+              Math.max(currentMap.getBoundsZoom(bounds.pad(0.35)), currentZoom + 2),
+              currentMaxZoom,
+            );
+            currentMap.setView(bounds.getCenter(), targetZoom, { animate });
+          }
+        };
+
+        const clusterMarker = L.marker([centerLat, centerLng], {
+          icon: createClusterIcon(count, group.hasSelected),
+          zIndexOffset: group.hasSelected ? 550 : 300,
+        });
+        clusterMarker.on('click', activateCluster);
+        clusterMarker.addTo(clusterLayer);
+
+        const el = syncClusterMarkerAccessibility(clusterMarker, count, atMaxZoom, false);
+        if (el) {
+          nextInteractiveItems.push({
+            key: clusterKey,
+            el,
+            pt: group.pt,
+            activate: activateCluster,
+          });
+        }
+      }
+    }
+
+    // 3. 읽기 순서(위→아래, 왼→오른) 정렬 및 로빙 tabindex 동기화
+    nextInteractiveItems.sort((a, b) => {
+      const rowDiff = Math.round(a.pt.y / 24) - Math.round(b.pt.y / 24);
+      return rowDiff !== 0 ? rowDiff : a.pt.x - b.pt.x;
+    });
+
+    interactiveItemsRef.current = nextInteractiveItems;
+
+    let activeKey = activeMarkerKeyRef.current;
+    if (!activeKey || !nextInteractiveItems.some((item) => item.key === activeKey)) {
+      const selectedItem = selectedId
+        ? nextInteractiveItems.find(
+            (item) => item.key === `hosp:${selectedId}` || item.key.includes(selectedId),
+          )
+        : undefined;
+      activeKey = selectedItem?.key ?? nextInteractiveItems[0]?.key ?? null;
+    }
+    activeMarkerKeyRef.current = activeKey;
+
+    for (const item of nextInteractiveItems) {
+      item.el.tabIndex = item.key === activeKey ? 0 : -1;
     }
   }, []);
 
@@ -217,9 +454,66 @@ export function InteractiveMap({
     }).addTo(map);
 
     const markersLayer = L.layerGroup().addTo(map);
+    const clusterLayer = L.layerGroup().addTo(map);
 
     mapRef.current = map;
     markersLayerRef.current = markersLayer;
+    clusterLayerRef.current = clusterLayer;
+
+    const markerPane = map.getPane('markerPane');
+
+    const handleMarkerFocusIn = (event: FocusEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      const items = interactiveItemsRef.current;
+      const focusedItem = items.find((item) => item.el === target);
+      if (!focusedItem) return;
+
+      activeMarkerKeyRef.current = focusedItem.key;
+      for (const item of items) {
+        item.el.tabIndex = item.key === focusedItem.key ? 0 : -1;
+      }
+    };
+
+    const handleMarkerKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      const items = interactiveItemsRef.current;
+      const currentIndex = items.findIndex((item) => item.el === target);
+      if (currentIndex === -1) return;
+
+      if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+        event.preventDefault();
+        event.stopPropagation();
+        items[currentIndex].activate();
+        return;
+      }
+
+      let nextIndex = -1;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+        nextIndex = (currentIndex + 1) % items.length;
+      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+        nextIndex = (currentIndex - 1 + items.length) % items.length;
+      } else if (event.key === 'Home') {
+        nextIndex = 0;
+      } else if (event.key === 'End') {
+        nextIndex = items.length - 1;
+      }
+
+      if (nextIndex !== -1) {
+        event.preventDefault();
+        event.stopPropagation();
+        const nextItem = items[nextIndex];
+        activeMarkerKeyRef.current = nextItem.key;
+        for (const item of items) {
+          item.el.tabIndex = item.key === nextItem.key ? 0 : -1;
+        }
+        nextItem.el.focus();
+      }
+    };
+
+    markerPane?.addEventListener('focusin', handleMarkerFocusIn);
+    markerPane?.addEventListener('keydown', handleMarkerKeyDown);
 
     map.on('zoomend', relayoutMarkers);
     map.on('moveend', relayoutMarkers);
@@ -231,13 +525,18 @@ export function InteractiveMap({
     resizeObserver.observe(el);
 
     return () => {
+      markerPane?.removeEventListener('focusin', handleMarkerFocusIn);
+      markerPane?.removeEventListener('keydown', handleMarkerKeyDown);
       map.off('zoomend', relayoutMarkers);
       map.off('moveend', relayoutMarkers);
       resizeObserver.disconnect();
       map.remove();
       mapRef.current = null;
       markersLayerRef.current = null;
+      clusterLayerRef.current = null;
       markerEntries.clear();
+      interactiveItemsRef.current = [];
+      activeMarkerKeyRef.current = null;
       userMarkerRef.current = null;
     };
   }, [relayoutMarkers]);
@@ -249,7 +548,7 @@ export function InteractiveMap({
     map.setView([focusCoords.lat, focusCoords.lng], map.getZoom(), { animate: shouldAnimateMap() });
   }, [focusCoords.lat, focusCoords.lng]);
 
-  // 내 위치 마커 갱신
+  // 내 위치 마커 갱신 (장식용 비콘: 포커스 및 보조기술에서 제외)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -261,17 +560,20 @@ export function InteractiveMap({
 
     const userIcon = L.divIcon({
       className: 'derm-pin-wrapper',
-      html: `<div class="user-beacon" title="${escapeHtml(locationName || '내 위치')}"><div class="user-beacon-pulse"></div><div class="user-beacon-dot"></div></div>`,
+      html: '<div class="user-beacon"><div class="user-beacon-pulse"></div><div class="user-beacon-dot"></div></div>',
       iconSize: [28, 28],
       iconAnchor: [14, 14],
     });
 
-    userMarkerRef.current = L.marker([userCoords.lat, userCoords.lng], {
+    const userMarker = L.marker([userCoords.lat, userCoords.lng], {
       icon: userIcon,
       zIndexOffset: 200,
       interactive: false,
+      keyboard: false,
     }).addTo(map);
-  }, [userCoords.lat, userCoords.lng, locationName]);
+    userMarker.getElement()?.setAttribute('aria-hidden', 'true');
+    userMarkerRef.current = userMarker;
+  }, [userCoords.lat, userCoords.lng]);
 
   // 병원 마커: id 기준으로 재사용하고, 화면 공간 충돌 검사로 라벨/컴팩트 핀을 자동 배치합니다.
   useEffect(() => {
@@ -317,6 +619,7 @@ export function InteractiveMap({
         onSelectRef.current(entry.hosp);
       });
       entry.marker.addTo(layer);
+      syncHospitalMarkerAccessibility(entry.marker, hosp, hosp.id === selectedHospital?.id, false);
       markerEntriesRef.current.set(hosp.id, entry);
     }
 
@@ -342,13 +645,10 @@ export function InteractiveMap({
     hospitals.length > MAX_RENDERED_MARKERS
       ? `지도 핀 ${displayedCount}곳 표시 (전체 ${hospitals.length}곳)`
       : `지도 위 핀을 눌러 상세 확인 · ${hospitals.length}곳`;
+  const mapRegionLabel = locationName ? `${locationName} 주변 피부과 지도` : '주변 피부과 지도';
 
   return (
     <div className="map-glass-frame">
-      <div ref={containerRef} className="leaflet-map-canvas" />
-
-      <div className="map-overlay-pill glass-pill">{pillText}</div>
-
       <div className="map-controls">
         <button
           type="button"
@@ -386,6 +686,15 @@ export function InteractiveMap({
           <CrosshairIcon size={18} />
         </button>
       </div>
+
+      <div
+        ref={containerRef}
+        className="leaflet-map-canvas"
+        role="region"
+        aria-label={mapRegionLabel}
+      />
+
+      <div className="map-overlay-pill glass-pill">{pillText}</div>
     </div>
   );
 }

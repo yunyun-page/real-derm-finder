@@ -1373,6 +1373,13 @@
   overflow: visible;
 }
 
+.leaflet-marker-icon:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface-lowest);
+}
+
 .derm-pin-wrapper--compact {
   display: flex;
   align-items: center;
@@ -1393,10 +1400,43 @@
   transform: scale(1.22);
 }
 
+.derm-pin-wrapper--cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.derm-pin-cluster {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background: var(--brand-primary);
+  color: var(--color-on-primary);
+  border: 2px solid var(--surface-lowest);
+  box-shadow: var(--glass-shadow-hover);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+}
+
+.derm-pin-wrapper--cluster:hover .derm-pin-cluster {
+  transform: scale(1.1);
+}
+
+.derm-pin-cluster--selected {
+  box-shadow: 0 0 0 2px var(--brand-primary), var(--glass-shadow-hover);
+}
+
 .derm-pin {
   position: absolute;
   left: 50%;
-  bottom: 6px;
+  bottom: 20px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
