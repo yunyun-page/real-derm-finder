@@ -20,6 +20,7 @@ import {
   type FetchDermatologistsResult,
   fetchNearbyDermatologists,
   findFallbackHospitalById,
+  isAbortError,
   loadFallbackHospitals,
 } from './services/hira';
 
@@ -156,6 +157,10 @@ export function App() {
   const [showScrollHint, setShowScrollHint] = useState<boolean>(false);
 
   const requestIdRef = useRef<number>(0);
+  const primaryAbortControllerRef = useRef<AbortController | null>(null);
+  const regionAbortControllerRef = useRef<AbortController | null>(null);
+  const fetchedRegionKeysRef = useRef<Set<string>>(new Set());
+  const hospitalsCountRef = useRef<number>(0);
   const locationRequestIdRef = useRef<number>(0);
   const locationRequestPendingRef = useRef<boolean>(false);
   const hasLocationFixRef = useRef<boolean>(false);
@@ -168,6 +173,14 @@ export function App() {
     hospitalCountRef.current = hospitals.length;
     hospitalLoadErrorRef.current = hospitalLoadError;
   }, [hospitals.length, hospitalLoadError]);
+
+  const startPrimaryRequest = useCallback(() => {
+    primaryAbortControllerRef.current?.abort();
+    const controller = new AbortController();
+    primaryAbortControllerRef.current = controller;
+    const reqId = ++requestIdRef.current;
+    return { controller, reqId };
+  }, []);
 
   const updateScrollHint = useCallback(() => {
     const el = listScrollRef.current;
@@ -274,49 +287,67 @@ export function App() {
     return userCoords;
   }, [searchQuery, userCoords]);
 
-  // 비동기 심평원 병원 목록 조회 (최신 요청만 반영하여 레이스 컨디션 방지)
+  // 비동기 심평원 병원 목록 조회 (이전 요청 취소 및 최신 요청만 반영하여 레이스 컨디션 방지)
   const loadHospitals = useCallback(
     async (lat: number, lng: number, rKm: number) => {
-      const reqId = ++requestIdRef.current;
+      const { controller, reqId } = startPrimaryRequest();
       setIsLoadingHospitals(true);
       setHospitalLoadError(null);
       try {
-        const result = await fetchNearbyDermatologists(lat, lng, rKm * 1000);
+        const result = await fetchNearbyDermatologists(lat, lng, rKm * 1000, controller.signal);
         if (reqId === requestIdRef.current) {
+          fetchedRegionKeysRef.current.clear();
           setHospitals(result.hospitals);
           applyFetchMeta(result);
         }
       } catch (err) {
+        if (isAbortError(err)) return;
         console.error('[HIRA] Failed to fetch hospitals:', err);
         if (reqId === requestIdRef.current) {
+          fetchedRegionKeysRef.current.clear();
           setHospitals([]);
           setHospitalLoadError('병원 목록을 불러오지 못했습니다.');
         }
       } finally {
+        if (primaryAbortControllerRef.current === controller) {
+          primaryAbortControllerRef.current = null;
+        }
         if (reqId === requestIdRef.current) {
           setIsLoadingHospitals(false);
         }
       }
     },
-    [applyFetchMeta]
+    [applyFetchMeta, startPrimaryRequest]
   );
 
   // 앱 진입 시 초기 데이터 및 GPS 위치 로드
   useEffect(() => {
     let isMounted = true;
 
-    const initialReqId = ++requestIdRef.current;
-    fetchNearbyDermatologists(DEFAULT_COORDS.lat, DEFAULT_COORDS.lng, DEFAULT_RADIUS_KM * 1000)
+    const { controller: initialController, reqId: initialReqId } = startPrimaryRequest();
+    fetchNearbyDermatologists(
+      DEFAULT_COORDS.lat,
+      DEFAULT_COORDS.lng,
+      DEFAULT_RADIUS_KM * 1000,
+      initialController.signal
+    )
       .then((result) => {
         if (!isMounted || initialReqId !== requestIdRef.current) return;
+        fetchedRegionKeysRef.current.clear();
         setHospitals(result.hospitals);
         applyFetchMeta(result);
         setIsLoadingHospitals(false);
       })
-      .catch(() => {
+      .catch((err) => {
+        if (isAbortError(err)) return;
         if (isMounted && initialReqId === requestIdRef.current) {
           setIsLoadingHospitals(false);
           setHospitalLoadError('병원 목록을 불러오지 못했습니다.');
+        }
+      })
+      .finally(() => {
+        if (primaryAbortControllerRef.current === initialController) {
+          primaryAbortControllerRef.current = null;
         }
       });
 
@@ -329,6 +360,8 @@ export function App() {
       });
       return () => {
         isMounted = false;
+        primaryAbortControllerRef.current?.abort();
+        primaryAbortControllerRef.current = null;
       };
     }
 
@@ -341,24 +374,36 @@ export function App() {
         hasLocationFixRef.current = true;
         setHasLocationFix(true);
         setLocationDenied(false);
-        const gpsReqId = ++requestIdRef.current;
+        const { controller: gpsController, reqId: gpsReqId } = startPrimaryRequest();
         setUserCoords({ lat: latitude, lng: longitude });
 
         const namePromise = reverseGeocode(latitude, longitude);
         try {
           const [resolvedName, result] = await Promise.all([
             namePromise,
-            fetchNearbyDermatologists(latitude, longitude, DEFAULT_RADIUS_KM * 1000),
+            fetchNearbyDermatologists(
+              latitude,
+              longitude,
+              DEFAULT_RADIUS_KM * 1000,
+              gpsController.signal
+            ),
           ]);
           if (!isMounted || locationRequestId !== locationRequestIdRef.current) return;
           setLocationName(resolvedName);
 
           if (gpsReqId === requestIdRef.current) {
+            fetchedRegionKeysRef.current.clear();
             setHospitals(result.hospitals);
             applyFetchMeta(result);
             setIsLoadingHospitals(false);
           }
         } catch (error) {
+          if (isAbortError(error)) {
+            if (isMounted && locationRequestId === locationRequestIdRef.current) {
+              setLocationName(await namePromise);
+            }
+            return;
+          }
           console.error('[HIRA] Failed to fetch GPS-centered hospitals:', error);
           if (!isMounted || locationRequestId !== locationRequestIdRef.current) return;
           setLocationName(await namePromise);
@@ -367,6 +412,9 @@ export function App() {
             setHospitalLoadError('병원 목록을 불러오지 못했습니다.');
           }
         } finally {
+          if (primaryAbortControllerRef.current === gpsController) {
+            primaryAbortControllerRef.current = null;
+          }
           if (isMounted && locationRequestId === locationRequestIdRef.current) {
             setIsLocating(false);
             locationRequestPendingRef.current = false;
@@ -394,10 +442,12 @@ export function App() {
 
     return () => {
       isMounted = false;
+      primaryAbortControllerRef.current?.abort();
+      primaryAbortControllerRef.current = null;
       locationRequestIdRef.current += 1;
       locationRequestPendingRef.current = false;
     };
-  }, [applyFetchMeta, showToast]);
+  }, [applyFetchMeta, showToast, startPrimaryRequest]);
 
   // 수동 GPS 재측정
   const handleRefreshLocation = useCallback(() => {
@@ -473,11 +523,12 @@ export function App() {
 
   // 병원 목록 재조회 (에러 상태 또는 폴백 데이터 안내에서 사용)
   const handleRetryLoad = useCallback(() => {
+    fetchedRegionKeysRef.current.clear();
     setHospitalLoadError(null);
     loadHospitals(userCoords.lat, userCoords.lng, radiusKm);
   }, [loadHospitals, radiusKm, userCoords.lat, userCoords.lng]);
 
-  // 검색어에서 지역명 감지 시 해당 지역 심평원 데이터 병합
+  // 검색어에서 지역명 감지 시 해당 지역 심평원 데이터 병합 (이미 불러온 지역은 중복 요청 생략)
   useEffect(() => {
     const q = searchQuery.trim();
     if (!q) return;
@@ -485,17 +536,34 @@ export function App() {
     const matchedRegion = getRegionCoords(q);
     if (!matchedRegion) return;
 
+    const regionKey = `${matchedRegion.lat},${matchedRegion.lng},10000`;
+    if (fetchedRegionKeysRef.current.has(regionKey)) return;
+
     let isMounted = true;
+    const controller = new AbortController();
+    regionAbortControllerRef.current?.abort();
+    regionAbortControllerRef.current = controller;
 
     const timer = window.setTimeout(async () => {
-      setIsLoadingHospitals(true);
+      if (!isMounted || fetchedRegionKeysRef.current.has(regionKey)) return;
+
+      const shouldShowLoading = hospitalsCountRef.current === 0;
+      if (shouldShowLoading) {
+        setIsLoadingHospitals(true);
+      }
+
       try {
         const result = await fetchNearbyDermatologists(
           matchedRegion.lat,
           matchedRegion.lng,
-          10000
+          10000,
+          controller.signal
         );
         if (!isMounted) return;
+
+        if (result.source !== 'fallback') {
+          fetchedRegionKeysRef.current.add(regionKey);
+        }
 
         applyFetchMeta(result);
         setHospitals((prev) => {
@@ -505,15 +573,25 @@ export function App() {
           return Array.from(map.values());
         });
       } catch (err) {
+        if (isAbortError(err)) return;
         console.error('[지역 검색 오류]', err);
       } finally {
-        if (isMounted) setIsLoadingHospitals(false);
+        if (regionAbortControllerRef.current === controller) {
+          regionAbortControllerRef.current = null;
+        }
+        if (shouldShowLoading && !primaryAbortControllerRef.current) {
+          setIsLoadingHospitals(false);
+        }
       }
     }, 300);
 
     return () => {
       isMounted = false;
       window.clearTimeout(timer);
+      controller.abort();
+      if (regionAbortControllerRef.current === controller) {
+        regionAbortControllerRef.current = null;
+      }
     };
   }, [applyFetchMeta, searchQuery]);
 

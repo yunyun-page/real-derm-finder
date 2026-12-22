@@ -7,8 +7,8 @@ import {
 } from '@real-derm-finder/shared';
 
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  import.meta.env.VITE_WORKER_API_URL ||
+  import.meta.env?.VITE_API_BASE_URL ||
+  import.meta.env?.VITE_WORKER_API_URL ||
   '/api/hospitals';
 
 function hydrateFallbackHospital(h: Hospital, userLat: number, userLng: number): Hospital {
@@ -26,7 +26,7 @@ let fallbackPromise: Promise<Hospital[]> | null = null;
 export function loadFallbackHospitals(): Promise<Hospital[]> {
   if (fallbackCache) return Promise.resolve(fallbackCache);
   if (!fallbackPromise) {
-    const url = `${import.meta.env.BASE_URL}data/fallbackHospitals.json`;
+    const url = `${import.meta.env?.BASE_URL ?? '/'}data/fallbackHospitals.json`;
     fallbackPromise = fetch(url)
       .then((res) => (res.ok ? (res.json() as Promise<Hospital[]>) : []))
       .then((data) => {
@@ -81,14 +81,33 @@ export interface FetchDermatologistsResult {
   source: 'kv' | 'hira' | 'fallback';
 }
 
+export function isAbortError(err: unknown): boolean {
+  return (
+    (err instanceof DOMException && err.name === 'AbortError') ||
+    (err instanceof Error && err.name === 'AbortError')
+  );
+}
+
+function createAbortError(signal?: AbortSignal): DOMException {
+  if (signal?.reason instanceof DOMException && signal.reason.name === 'AbortError') {
+    return signal.reason;
+  }
+  return new DOMException('The operation was aborted.', 'AbortError');
+}
+
 /**
  * 실시간 피부과 전문의 의원 목록 조회 API (Cloudflare Service Binding /api/hospitals -> 폴백 캐시)
  */
 export async function fetchNearbyDermatologists(
   lat: number,
   lng: number,
-  radius = 3000
+  radius = 3000,
+  signal?: AbortSignal
 ): Promise<FetchDermatologistsResult> {
+  if (signal?.aborted) {
+    throw createAbortError(signal);
+  }
+
   const queryParams = new URLSearchParams({
     lat: String(lat),
     lng: String(lng),
@@ -111,6 +130,12 @@ export async function fetchNearbyDermatologists(
 
   let payload: HospitalsApiResponse | HiraApiResponse | null = null;
   const controller = new AbortController();
+  let abortedByExternal = false;
+  const handleExternalAbort = () => {
+    abortedByExternal = true;
+    controller.abort(signal?.reason);
+  };
+  signal?.addEventListener('abort', handleExternalAbort, { once: true });
   const timeoutId = setTimeout(() => controller.abort(), 4000);
 
   try {
@@ -118,6 +143,9 @@ export async function fetchNearbyDermatologists(
       signal: controller.signal,
       headers: { Accept: 'application/json' },
     });
+    if (abortedByExternal || signal?.aborted) {
+      throw createAbortError(signal);
+    }
     if (response.ok) {
       payload = (await response.json()) as HospitalsApiResponse | HiraApiResponse;
     } else {
@@ -125,10 +153,18 @@ export async function fetchNearbyDermatologists(
       return await createFallbackResult();
     }
   } catch (err) {
+    if (abortedByExternal || signal?.aborted) {
+      throw createAbortError(signal);
+    }
     console.warn('[Hospital API] 서버 연결 불가 -> 내장 폴백 캐시로 자동 전환:', err);
     return await createFallbackResult();
   } finally {
     clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', handleExternalAbort);
+  }
+
+  if (abortedByExternal || signal?.aborted) {
+    throw createAbortError(signal);
   }
 
   if (payload && 'hospitals' in payload && Array.isArray(payload.hospitals)) {
