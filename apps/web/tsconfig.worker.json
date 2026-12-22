@@ -6,5 +6,6 @@
     "types": ["./worker-configuration.d.ts"],
     "noEmit": true
   },
-  "include": ["worker", "worker-configuration.d.ts"]
+  "include": ["worker", "worker-configuration.d.ts"],
+  "exclude": ["worker/**/*.test.ts"]
 }
