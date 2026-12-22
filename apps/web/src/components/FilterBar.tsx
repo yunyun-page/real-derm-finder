@@ -31,14 +31,22 @@ export function FilterBar({
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
   const [isCustomInputMode, setIsCustomInputMode] = useState(false);
   const [customKmInput, setCustomKmInput] = useState('');
+  const [customRadiusError, setCustomRadiusError] = useState<string | null>(null);
   const radiusTriggerRef = useRef<HTMLButtonElement>(null);
   const sortTriggerRef = useRef<HTMLButtonElement>(null);
   const radiusMenuRef = useRef<HTMLDivElement>(null);
   const sortMenuRef = useRef<HTMLDivElement>(null);
+  const customInputRef = useRef<HTMLInputElement>(null);
 
   const trimmedQuery = searchQuery.trim();
   const isRadiusVisible = !trimmedQuery;
   const activeSortLabel = SORT_OPTIONS.find((o) => o.id === sortOption)?.label || '가까운 순';
+
+  const closeRadiusMenu = () => {
+    setIsRadiusMenuOpen(false);
+    setIsCustomInputMode(false);
+    setCustomRadiusError(null);
+  };
 
   useEffect(() => {
     if (!isRadiusMenuOpen && !isSortMenuOpen) return;
@@ -47,17 +55,30 @@ export function FilterBar({
       if (e.key === 'Escape') {
         if (isRadiusMenuOpen) radiusTriggerRef.current?.focus();
         else if (isSortMenuOpen) sortTriggerRef.current?.focus();
-        setIsRadiusMenuOpen(false);
+        closeRadiusMenu();
         setIsSortMenuOpen(false);
-        setIsCustomInputMode(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isRadiusMenuOpen, isSortMenuOpen]);
 
-  // 메뉴 내부 화살표 키 탐색 (직접 입력 input에서는 기본 동작 유지)
-  const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+  useEffect(() => {
+    if (isRadiusMenuOpen && isCustomInputMode) {
+      customInputRef.current?.focus();
+    }
+  }, [isRadiusMenuOpen, isCustomInputMode]);
+
+  // 메뉴/팝오버 내부 화살표 키 탐색 (직접 입력 input에서는 기본 동작 유지)
+  const handleMenuKeyDown = (
+    e: React.KeyboardEvent<HTMLDivElement>,
+    closeOnTab = false
+  ) => {
+    if (closeOnTab && e.key === 'Tab') {
+      setIsSortMenuOpen(false);
+      return;
+    }
+
     if ((e.target as HTMLElement).tagName === 'INPUT') return;
     const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
     if (!keys.includes(e.key)) return;
@@ -79,6 +100,25 @@ export function FilterBar({
     items[nextIndex]?.focus();
   };
 
+  const handleAnchorBlur = (
+    e: React.FocusEvent<HTMLDivElement>,
+    isOpen: boolean,
+    onClose: () => void
+  ) => {
+    if (!isOpen) return;
+    const nextFocused = e.relatedTarget as Node | null;
+    if (nextFocused && e.currentTarget.contains(nextFocused)) return;
+    if (!nextFocused) {
+      const anchor = e.currentTarget;
+      window.requestAnimationFrame(() => {
+        if (anchor.contains(document.activeElement)) return;
+        onClose();
+      });
+      return;
+    }
+    onClose();
+  };
+
   const focusFirstMenuItem = (menuRef: React.RefObject<HTMLDivElement | null>) => {
     window.requestAnimationFrame(() => {
       menuRef.current?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
@@ -88,15 +128,20 @@ export function FilterBar({
   const handleApplyCustomRadius = () => {
     const val = parseInt(customKmInput.trim(), 10);
     if (Number.isNaN(val) || val <= 0) {
-      onInvalidRadius('1 이상의 반경(km) 숫자를 입력해 주세요.');
+      const msg = '1 이상의 반경(km) 숫자를 입력해 주세요.';
+      setCustomRadiusError(msg);
+      onInvalidRadius(msg);
+      customInputRef.current?.focus();
       return;
     }
     if (val > 50) {
-      onInvalidRadius('검색 반경은 최대 50km까지 가능합니다.');
+      const msg = '검색 반경은 최대 50km까지 가능합니다.';
+      setCustomRadiusError(msg);
+      onInvalidRadius(msg);
+      customInputRef.current?.focus();
       return;
     }
-    setIsRadiusMenuOpen(false);
-    setIsCustomInputMode(false);
+    closeRadiusMenu();
     onSelectRadius(val);
     radiusTriggerRef.current?.focus();
   };
@@ -116,12 +161,12 @@ export function FilterBar({
   return (
     <div className="filter-bar">
       <div className="filter-summary">
-        <div className="filter-title">
+        <h2 className="filter-title">
           {titleText}
           <span className="filter-count" aria-hidden="true">
             {resultCount}곳
           </span>
-        </div>
+        </h2>
         {/* 검색·필터 변경 시 결과 수를 스크린리더에 알립니다. */}
         <span className="sr-only" role="status" aria-live="polite">
           {titleText} 검색 결과 {resultCount}곳
@@ -131,18 +176,22 @@ export function FilterBar({
 
       <div className="filter-actions">
         {isRadiusVisible && (
-          <div className="dropdown-anchor">
+          <div
+            className="dropdown-anchor"
+            onBlur={(e) => handleAnchorBlur(e, isRadiusMenuOpen, closeRadiusMenu)}
+          >
             <button
               ref={radiusTriggerRef}
               type="button"
               className="glass-btn filter-chip-btn is-active"
-              aria-haspopup="menu"
-              aria-controls="radius-menu"
+              aria-label={`검색 반경 ${radiusKm}km`}
+              aria-controls={isRadiusMenuOpen ? 'radius-menu' : undefined}
               onClick={() => {
                 const willOpen = !isRadiusMenuOpen;
                 setIsRadiusMenuOpen(willOpen);
                 setIsSortMenuOpen(false);
                 setIsCustomInputMode(false);
+                setCustomRadiusError(null);
                 if (willOpen) focusFirstMenuItem(radiusMenuRef);
               }}
               onKeyDown={(e) => {
@@ -150,6 +199,7 @@ export function FilterBar({
                   e.preventDefault();
                   setIsRadiusMenuOpen(true);
                   setIsSortMenuOpen(false);
+                  setCustomRadiusError(null);
                   focusFirstMenuItem(radiusMenuRef);
                 }
               }}
@@ -157,6 +207,7 @@ export function FilterBar({
             >
               <span>{radiusKm}km</span>
               <span
+                aria-hidden="true"
                 style={{
                   display: 'inline-flex',
                   transform: isRadiusMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
@@ -169,20 +220,16 @@ export function FilterBar({
 
             {isRadiusMenuOpen && (
               <>
-                <div
-                  className="dropdown-backdrop"
-                  onClick={() => {
-                    setIsRadiusMenuOpen(false);
-                    setIsCustomInputMode(false);
-                  }}
-                />
+                <div className="dropdown-backdrop" onClick={closeRadiusMenu} />
                 <div
                   ref={radiusMenuRef}
                   id="radius-menu"
                   className="dropdown-menu glass-panel-strong"
-                  role="menu"
+                  role="dialog"
+                  aria-modal="false"
                   aria-label="검색 반경"
-                  onKeyDown={handleMenuKeyDown}
+                  tabIndex={-1}
+                  onKeyDown={(e) => handleMenuKeyDown(e)}
                 >
                   {[3, 5, 10].map((km) => {
                     const isSelected = radiusKm === km && !isCustomInputMode;
@@ -190,12 +237,10 @@ export function FilterBar({
                       <button
                         key={km}
                         type="button"
-                        role="menuitemradio"
-                        aria-checked={isSelected}
+                        aria-pressed={isSelected}
                         className={`dropdown-item ${isSelected ? 'is-selected' : ''}`}
                         onClick={() => {
-                          setIsRadiusMenuOpen(false);
-                          setIsCustomInputMode(false);
+                          closeRadiusMenu();
                           onSelectRadius(km);
                           radiusTriggerRef.current?.focus();
                         }}
@@ -217,11 +262,11 @@ export function FilterBar({
                   {!isCustomInputMode ? (
                     <button
                       type="button"
-                      role="menuitem"
                       className={`dropdown-item ${![3, 5, 10].includes(radiusKm) ? 'is-selected' : ''}`}
                       onClick={() => {
                         setIsCustomInputMode(true);
                         setCustomKmInput(String(radiusKm));
+                        setCustomRadiusError(null);
                       }}
                     >
                       <div className="dropdown-item-row">
@@ -237,27 +282,49 @@ export function FilterBar({
                     </button>
                   ) : (
                     <div className="custom-radius-box">
-                      <input
-                        type="number"
-                        min={1}
-                        max={50}
-                        placeholder="km"
-                        className="custom-radius-input"
-                        value={customKmInput}
-                        onChange={(e) => setCustomKmInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') handleApplyCustomRadius();
-                        }}
-                        autoFocus
-                      />
-                      <span className="custom-radius-unit">km</span>
-                      <button
-                        type="button"
-                        className="glass-btn-primary custom-radius-apply"
-                        onClick={handleApplyCustomRadius}
-                      >
-                        적용
-                      </button>
+                      <label htmlFor="custom-radius-input" className="custom-radius-label">
+                        검색 반경 (1~50km)
+                      </label>
+                      <div className="custom-radius-row">
+                        <input
+                          ref={customInputRef}
+                          id="custom-radius-input"
+                          type="number"
+                          min={1}
+                          max={50}
+                          placeholder="km"
+                          className="custom-radius-input"
+                          value={customKmInput}
+                          aria-invalid={customRadiusError ? true : undefined}
+                          aria-describedby={customRadiusError ? 'custom-radius-error' : undefined}
+                          onChange={(e) => {
+                            setCustomKmInput(e.target.value);
+                            if (customRadiusError) setCustomRadiusError(null);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleApplyCustomRadius();
+                            }
+                          }}
+                          autoFocus
+                        />
+                        <span className="custom-radius-unit" aria-hidden="true">
+                          km
+                        </span>
+                        <button
+                          type="button"
+                          className="glass-btn-primary custom-radius-apply"
+                          onClick={handleApplyCustomRadius}
+                        >
+                          적용
+                        </button>
+                      </div>
+                      {customRadiusError && (
+                        <p id="custom-radius-error" className="custom-radius-error" role="alert">
+                          {customRadiusError}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -266,25 +333,28 @@ export function FilterBar({
           </div>
         )}
 
-        <div className="dropdown-anchor">
+        <div
+          className="dropdown-anchor"
+          onBlur={(e) => handleAnchorBlur(e, isSortMenuOpen, () => setIsSortMenuOpen(false))}
+        >
           <button
             ref={sortTriggerRef}
             type="button"
             className="glass-btn filter-chip-btn"
+            aria-label={`정렬 기준 ${activeSortLabel}`}
             aria-haspopup="menu"
-            aria-controls="sort-menu"
+            aria-controls={isSortMenuOpen ? 'sort-menu' : undefined}
             onClick={() => {
               const willOpen = !isSortMenuOpen;
               setIsSortMenuOpen(willOpen);
-              setIsRadiusMenuOpen(false);
-              setIsCustomInputMode(false);
+              closeRadiusMenu();
               if (willOpen) focusFirstMenuItem(sortMenuRef);
             }}
             onKeyDown={(e) => {
               if (!isSortMenuOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
                 e.preventDefault();
                 setIsSortMenuOpen(true);
-                setIsRadiusMenuOpen(false);
+                closeRadiusMenu();
                 focusFirstMenuItem(sortMenuRef);
               }
             }}
@@ -292,6 +362,7 @@ export function FilterBar({
           >
             <span>{activeSortLabel}</span>
             <span
+              aria-hidden="true"
               style={{
                 display: 'inline-flex',
                 transform: isSortMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
@@ -311,7 +382,8 @@ export function FilterBar({
                 className="dropdown-menu dropdown-menu-sort glass-panel-strong"
                 role="menu"
                 aria-label="정렬 기준"
-                onKeyDown={handleMenuKeyDown}
+                tabIndex={-1}
+                onKeyDown={(e) => handleMenuKeyDown(e, true)}
               >
                 {SORT_OPTIONS.map((opt) => {
                   const isSelected = sortOption === opt.id;
