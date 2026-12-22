@@ -66,9 +66,34 @@ export function Header({
   const themeControlLabel = `현재 테마: ${THEME_LABELS[themePreference]}. 다음 테마: ${THEME_LABELS[nextThemePreference]}`;
   const listTabRef = useRef<HTMLButtonElement>(null);
   const mapTabRef = useRef<HTMLButtonElement>(null);
+  const themeBtnRefs = useRef<Partial<Record<ThemePreference, HTMLButtonElement | null>>>({});
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const recentPanelRef = useRef<HTMLDivElement>(null);
+  const skipNextFocusOpenRef = useRef(false);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const showRecentSearches = isSearchFocused && !searchQuery.trim() && recentSearches.length > 0;
+
+  // 라디오 그룹 패턴: 선택된 테마만 Tab 순서에 포함하고, 화살표/Home/End 키로 테마를 전환합니다.
+  const handleThemeKeyDown = (e: React.KeyboardEvent) => {
+    const options = THEME_OPTIONS.map((option) => option.id);
+    const currentIndex = options.indexOf(themePreference);
+    let nextTheme: ThemePreference | null = null;
+
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      nextTheme = options[(currentIndex + 1) % options.length];
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      nextTheme = options[(currentIndex - 1 + options.length) % options.length];
+    } else if (e.key === 'Home') {
+      nextTheme = options[0];
+    } else if (e.key === 'End') {
+      nextTheme = options[options.length - 1];
+    }
+
+    if (!nextTheme) return;
+    e.preventDefault();
+    onThemePreferenceChange(nextTheme);
+    themeBtnRefs.current[nextTheme]?.focus();
+  };
 
   // 탭 패턴: 선택된 탭만 Tab 순서에 포함하고, 화살표 키로 탭을 전환합니다.
   const handleTabKeyDown = (e: React.KeyboardEvent) => {
@@ -145,15 +170,24 @@ export function Header({
           >
             <ThemeIcon size={18} />
           </button>
-          <div className="theme-segment" role="radiogroup" aria-label="테마 선택">
+          <div
+            className="theme-segment"
+            role="radiogroup"
+            aria-label="테마 선택"
+            onKeyDown={handleThemeKeyDown}
+          >
             {THEME_OPTIONS.map(({ id, label, Icon }) => {
               const isActive = themePreference === id;
               return (
                 <button
                   key={id}
+                  ref={(el) => {
+                    themeBtnRefs.current[id] = el;
+                  }}
                   type="button"
                   role="radio"
                   aria-checked={isActive}
+                  tabIndex={isActive ? 0 : -1}
                   className={`theme-segment-btn ${isActive ? 'is-active' : ''}`}
                   onClick={() => onThemePreferenceChange(id)}
                 >
@@ -192,7 +226,7 @@ export function Header({
           type="button"
           role="tab"
           aria-selected={viewMode === 'map'}
-          aria-controls="panel-map"
+          aria-controls={viewMode === 'map' ? 'panel-map' : undefined}
           tabIndex={viewMode === 'map' ? 0 : -1}
           className={`view-segment-btn ${viewMode === 'map' ? 'is-active' : ''}`}
           onClick={() => onViewModeChange('map')}
@@ -237,13 +271,26 @@ export function Header({
               setIsSearchFocused(false);
             }
           }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && showRecentSearches) {
+              e.preventDefault();
+              const wasInRecentPanel = Boolean(
+                recentPanelRef.current?.contains(document.activeElement),
+              );
+              setIsSearchFocused(false);
+              if (wasInRecentPanel) {
+                skipNextFocusOpenRef.current = true;
+                searchInputRef.current?.focus();
+              }
+            }
+          }}
         >
           <form
             className="search-glass-box"
             role="search"
             onSubmit={(e) => {
               e.preventDefault();
-              searchInputRef.current?.blur();
+              setIsSearchFocused(false);
             }}
           >
             <span className="search-icon">
@@ -256,11 +303,16 @@ export function Header({
               className="search-glass-input"
               placeholder="병원명·지역·도로명 검색"
               aria-label="피부과 전문의 병원 또는 지역 검색"
+              aria-expanded={showRecentSearches}
+              aria-controls={showRecentSearches ? 'search-recent-panel' : undefined}
               autoComplete="off"
               value={searchQuery}
-              onFocus={() => setIsSearchFocused(true)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') setIsSearchFocused(false);
+              onFocus={() => {
+                if (skipNextFocusOpenRef.current) {
+                  skipNextFocusOpenRef.current = false;
+                  return;
+                }
+                setIsSearchFocused(true);
               }}
               onChange={(e) => onSearchChange(e.target.value)}
             />
@@ -284,7 +336,12 @@ export function Header({
           </form>
 
           {showRecentSearches && (
-            <div className="search-recent-panel glass-panel-strong" aria-label="최근 검색어">
+            <div
+              ref={recentPanelRef}
+              id="search-recent-panel"
+              className="search-recent-panel glass-panel-strong"
+              aria-label="최근 검색어"
+            >
               <div className="search-recent-header">
                 <span className="search-recent-title">최근 검색</span>
                 {onClearRecentSearches && (
