@@ -43,5 +43,8 @@ jobs:
       - name: Build workspaces
         run: npm run build
 
+      - name: Run tests
+        run: npm test
+
       - name: Wrangler deploy dry-run
         run: npm run deploy:dry-run
