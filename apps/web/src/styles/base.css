@@ -11,6 +11,7 @@ html {
   min-height: 100vh;
   min-height: 100dvh;
   overflow-x: clip;
+  scroll-padding-bottom: 84px;
   background-color: var(--color-bg-base);
   color: var(--color-text-default);
 }
@@ -225,7 +226,9 @@ input {
 /* 포커스 가시성 */
 button:focus-visible,
 a:focus-visible,
-input:focus-visible {
+input:focus-visible,
+[tabindex]:focus-visible,
+dialog:focus-visible {
   outline: 2px solid var(--brand-primary);
   outline-offset: 2px;
 }
