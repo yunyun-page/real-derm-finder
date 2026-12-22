@@ -7,9 +7,49 @@ import {
 } from '@real-derm-finder/shared';
 
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  import.meta.env.VITE_WORKER_API_URL ||
+  (typeof import.meta.env !== 'undefined' ? import.meta.env.VITE_API_BASE_URL : undefined) ||
+  (typeof import.meta.env !== 'undefined' ? import.meta.env.VITE_WORKER_API_URL : undefined) ||
   '/api/hospitals';
+
+export function isWorkerApiEndpoint(baseUrl: string): boolean {
+  if (baseUrl.startsWith('/')) {
+    return true;
+  }
+  try {
+    const parsed = new URL(baseUrl);
+    const normalizedPath = parsed.pathname.replace(/\/+$/, '');
+    return normalizedPath === '/api/hospitals' || normalizedPath === '';
+  } catch {
+    return false;
+  }
+}
+
+export function buildHospitalRequestUrl(
+  baseUrl: string,
+  lat: number,
+  lng: number,
+  radius: number
+): string {
+  const queryParams = isWorkerApiEndpoint(baseUrl)
+    ? new URLSearchParams({
+        lat: String(lat),
+        lng: String(lng),
+        radius: String(radius),
+      })
+    : new URLSearchParams({
+        lat: String(lat),
+        lng: String(lng),
+        xPos: String(lng),
+        yPos: String(lat),
+        radius: String(radius),
+        yadmNm: '피부과의원',
+        numOfRows: '1000',
+        _type: 'json',
+      });
+
+  const separator = baseUrl.includes('?') ? '&' : '?';
+  return `${baseUrl}${separator}${queryParams.toString()}`;
+}
 
 function hydrateFallbackHospital(h: Hospital, userLat: number, userLng: number): Hospital {
   const dist = calculateDistance(userLat, userLng, h.lat, h.lng);
@@ -29,7 +69,8 @@ let fallbackPromise: Promise<Hospital[]> | null = null;
 export function loadFallbackHospitals(): Promise<Hospital[]> {
   if (fallbackCache) return Promise.resolve(fallbackCache);
   if (!fallbackPromise) {
-    const url = `${import.meta.env.BASE_URL}data/fallbackHospitals.json`;
+    const baseUrl = typeof import.meta.env !== 'undefined' ? import.meta.env.BASE_URL : '/';
+    const url = `${baseUrl}data/fallbackHospitals.json`;
     fallbackPromise = fetch(url)
       .then((res) => (res.ok ? (res.json() as Promise<Hospital[]>) : []))
       .then((data) => {
@@ -92,19 +133,7 @@ export async function fetchNearbyDermatologists(
   lng: number,
   radius = 3000
 ): Promise<FetchDermatologistsResult> {
-  const queryParams = new URLSearchParams({
-    lat: String(lat),
-    lng: String(lng),
-    xPos: String(lng),
-    yPos: String(lat),
-    radius: String(radius),
-    yadmNm: '피부과의원',
-    numOfRows: '1000',
-    _type: 'json',
-  });
-
-  const separator = API_BASE_URL.includes('?') ? '&' : '?';
-  const url = `${API_BASE_URL}${separator}${queryParams.toString()}`;
+  const url = buildHospitalRequestUrl(API_BASE_URL, lat, lng, radius);
 
   const createFallbackResult = async (): Promise<FetchDermatologistsResult> => ({
     hospitals: await getFallbackHospitals(lat, lng, radius),
