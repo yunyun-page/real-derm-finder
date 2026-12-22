@@ -24,6 +24,7 @@ import {
   sortHospitals,
   tokenizeSearchQuery,
 } from './utils/hospitalSearch';
+import { useMediaQuery } from './hooks/useMediaQuery';
 import { ChevronDownIcon, PhoneIcon } from './components/icons';
 import {
   type FetchDermatologistsResult,
@@ -71,14 +72,15 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
     }
   }
   try {
+    const container = document.querySelector('dialog[open]') ?? document.body;
     const textarea = document.createElement('textarea');
     textarea.value = text;
     textarea.style.position = 'fixed';
     textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
+    container.appendChild(textarea);
     textarea.select();
     const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
+    container.removeChild(textarea);
     return ok;
   } catch {
     return false;
@@ -123,6 +125,7 @@ function getInitialDeepLinkHospitalId(): string | null {
 
 export function App() {
   const { themePreference, setThemePreference } = useTheme();
+  const isMobileViewport = useMediaQuery('(max-width: 1023px)');
   const {
     toastMessage,
     toastAction,
@@ -173,6 +176,7 @@ export function App() {
   const hospitalCountRef = useRef<number>(0);
   const hospitalLoadErrorRef = useRef<string | null>(null);
   const modalHistoryPushedRef = useRef<boolean>(false);
+  const detailTriggerRef = useRef<HTMLElement | null>(null);
   const listScrollYRef = useRef<number>(0);
 
   useEffect(() => {
@@ -626,6 +630,8 @@ export function App() {
   }, []);
 
   const handleSelectHospital = useCallback((hosp: Hospital) => {
+    detailTriggerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSelectedHospital(hosp);
     setIsDetailOpen(true);
 
@@ -781,12 +787,27 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [updateScrollHint, visibleHospitals.length, filteredHospitals.length, isLoadingHospitals, hospitalLoadError, viewMode]);
 
+  const toastElement = (
+    <Toast
+      message={toastMessage}
+      action={toastAction}
+      toastKey={toastKey}
+      onAction={handleToastAction}
+      onDismiss={dismissToast}
+      onPause={pauseToast}
+      onResume={resumeToast}
+    />
+  );
+
   return (
     <>
       <AmbientBackground />
 
       <div className="app-shell">
-        <div className="app-container">
+        <div className="app-container" inert={isDetailOpen}>
+          <a href="#main-content" className="skip-link">
+            본문으로 바로가기
+          </a>
           <Header
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
@@ -801,7 +822,7 @@ export function App() {
             onThemePreferenceChange={setThemePreference}
           />
 
-          <main className={`workspace-grid is-view-${viewMode}`}>
+          <main id="main-content" tabIndex={-1} className={`workspace-grid is-view-${viewMode}`}>
             <section className="list-column" aria-label="피부과 전문의 병원 목록">
               <FilterBar
                 resultCount={filteredHospitals.length}
@@ -814,7 +835,7 @@ export function App() {
               />
 
               {/* 모바일 지도 패널: 목록과 분리되어 화면을 채우고, 선택 병원 미리보기를 하단에 표시합니다. */}
-              {viewMode === 'map' && (
+              {isMobileViewport && viewMode === 'map' && (
                 <div
                   id="panel-map"
                   role="tabpanel"
@@ -867,6 +888,8 @@ export function App() {
                           <button
                             type="button"
                             className="glass-btn-primary mobile-map-sheet-btn"
+                            aria-label={`${selectedHospital.name} 상세 진료 정보`}
+                            aria-haspopup="dialog"
                             onClick={() => handleSelectHospital(selectedHospital)}
                           >
                             상세 진료 정보
@@ -883,9 +906,9 @@ export function App() {
                   id="panel-list"
                   ref={listScrollRef}
                   className="list-scroll-area"
-                  role="tabpanel"
-                  aria-labelledby="tab-list"
-                  tabIndex={0}
+                  role={isMobileViewport ? 'tabpanel' : undefined}
+                  aria-labelledby={isMobileViewport ? 'tab-list' : undefined}
+                  tabIndex={isMobileViewport ? 0 : undefined}
                   onScroll={updateScrollHint}
                 >
               {/* 실시간 심평원 연결 지연 시 내장 데이터 사용 안내 */}
@@ -1014,29 +1037,6 @@ export function App() {
                   병원 더 보기 ({filteredHospitals.length - visibleCount}곳 남음)
                 </button>
               )}
-
-              <footer className="app-footer">
-                <div className="glass-panel footer-glass-box">
-                  <p className="footer-lead">
-                    본 서비스는 건강보험심사평가원 병원정보서비스 공공데이터를 기반으로 제공됩니다.
-                  </p>
-                  <p className="footer-sub">
-                    의료법 제56조를 준수하며, 환자 유인·알선이나 특정 병원 광고 수수료를 수취하지 않습니다.
-                  </p>
-                  <p className="footer-data-meta">
-                    {(() => {
-                      const formattedDateTime = formatUpdatedDateTimeKst(dataUpdatedAt);
-                      if (formattedDateTime) {
-                        return `데이터 기준: 심평원 실시간 캐시 · 마지막 갱신 ${formattedDateTime} (KST)`;
-                      }
-                      if (isFallbackData) {
-                        return `데이터 기준: 내장 데이터 (${FALLBACK_SNAPSHOT_DATE} 기준)`;
-                      }
-                      return '데이터 기준: 갱신 정보 확인 중...';
-                    })()}
-                  </p>
-                </div>
-              </footer>
                 </div>
                 {showScrollHint && (
                   <>
@@ -1045,7 +1045,6 @@ export function App() {
                       type="button"
                       className="scroll-hint"
                       onClick={handleScrollHintClick}
-                      aria-label="병원 목록 아래로 스크롤"
                     >
                       <span>스크롤해서 더 보기</span>
                       <ChevronDownIcon size={13} />
@@ -1070,23 +1069,42 @@ export function App() {
               </div>
             </aside>
           </main>
+
+          <footer className="app-footer">
+            <div className="glass-panel footer-glass-box">
+              <div className="footer-copy">
+                <p className="footer-lead">
+                  본 서비스는 건강보험심사평가원 병원정보서비스 공공데이터를 기반으로 제공됩니다.
+                </p>
+                <p className="footer-sub">
+                  의료법 제56조를 준수하며, 환자 유인·알선이나 특정 병원 광고 수수료를 수취하지 않습니다.
+                </p>
+              </div>
+              <p className="footer-data-meta">
+                {(() => {
+                  const formattedDateTime = formatUpdatedDateTimeKst(dataUpdatedAt);
+                  if (formattedDateTime) {
+                    return `데이터 기준: 심평원 실시간 캐시 · 마지막 갱신 ${formattedDateTime} (KST)`;
+                  }
+                  if (isFallbackData) {
+                    return `데이터 기준: 내장 데이터 (${FALLBACK_SNAPSHOT_DATE} 기준)`;
+                  }
+                  return '데이터 기준: 갱신 정보 확인 중...';
+                })()}
+              </p>
+            </div>
+          </footer>
         </div>
 
-        <Toast
-          message={toastMessage}
-          action={toastAction}
-          toastKey={toastKey}
-          onAction={handleToastAction}
-          onDismiss={dismissToast}
-          onPause={pauseToast}
-          onResume={resumeToast}
-        />
+        {!isDetailOpen && toastElement}
 
         <HospitalDetailModal
           hospital={isDetailOpen ? selectedHospital : null}
           onCopyAddress={handleCopyAddress}
           onShareHospital={handleShareHospital}
           onClose={handleCloseDetail}
+          toast={isDetailOpen ? toastElement : null}
+          triggerRef={detailTriggerRef}
         />
       </div>
     </>
