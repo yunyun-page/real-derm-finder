@@ -114,6 +114,12 @@ function formatUpdatedDateTimeKst(isoString: string | null): string {
     : '';
 }
 
+function isContainerScrollMode(el: HTMLElement | null): boolean {
+  if (!el) return false;
+  const overflowY = window.getComputedStyle(el).overflowY;
+  return overflowY === 'auto' || overflowY === 'scroll';
+}
+
 function getInitialDeepLinkHospitalId(): string | null {
   if (typeof window === 'undefined') return null;
   return new URLSearchParams(window.location.search).get('hospital');
@@ -160,27 +166,39 @@ export function App() {
 
   const updateScrollHint = useCallback(() => {
     const el = listScrollRef.current;
-    if (!el) return;
-    setShowScrollHint(el.scrollHeight - el.scrollTop - el.clientHeight > 16);
-  }, []);
+    if (isContainerScrollMode(el) && el) {
+      setShowScrollHint(el.scrollHeight - el.scrollTop - el.clientHeight > 16);
+      return;
+    }
+    if (viewMode === 'map') {
+      setShowScrollHint(false);
+      return;
+    }
+    const doc = document.documentElement;
+    setShowScrollHint(doc.scrollHeight - window.scrollY - window.innerHeight > 16);
+  }, [viewMode]);
 
   const handleScrollHintClick = useCallback(() => {
     const el = listScrollRef.current;
-    if (!el) return;
-    el.scrollBy({ top: Math.max(160, Math.round(el.clientHeight * 0.72)), behavior: 'smooth' });
+    if (isContainerScrollMode(el) && el) {
+      el.scrollBy({ top: Math.max(160, Math.round(el.clientHeight * 0.72)), behavior: 'smooth' });
+      return;
+    }
+    window.scrollBy({ top: Math.max(160, Math.round(window.innerHeight * 0.72)), behavior: 'smooth' });
   }, []);
 
   // 리스트 영역이나 뷰포트 크기가 바뀌면 스크롤 안내 노출 여부를 다시 계산합니다.
   useEffect(() => {
     const el = listScrollRef.current;
-    if (!el) return;
     updateScrollHint();
     const observer = new ResizeObserver(updateScrollHint);
-    observer.observe(el);
+    if (el) observer.observe(el);
     window.addEventListener('resize', updateScrollHint);
+    window.addEventListener('scroll', updateScrollHint, { passive: true });
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', updateScrollHint);
+      window.removeEventListener('scroll', updateScrollHint);
     };
   }, [updateScrollHint]);
 
@@ -572,17 +590,21 @@ export function App() {
     setSelectedHospital(hosp);
   }, []);
 
-  // 목록 ↔ 지도 전환 시 목록 컨테이너 스크롤 위치를 저장/복원합니다.
+  // 목록 ↔ 지도 전환 시 목록 컨테이너 또는 문서 스크롤 위치를 저장/복원합니다.
   const handleViewModeChange = useCallback(
     (mode: ViewMode) => {
       if (mode === 'map' && viewMode === 'list') {
-        listScrollYRef.current = listScrollRef.current?.scrollTop ?? 0;
+        const el = listScrollRef.current;
+        listScrollYRef.current = isContainerScrollMode(el) && el ? el.scrollTop : window.scrollY;
       }
       setViewMode(mode);
       if (mode === 'list' && viewMode === 'map') {
         window.requestAnimationFrame(() => {
-          if (listScrollRef.current) {
-            listScrollRef.current.scrollTop = listScrollYRef.current;
+          const el = listScrollRef.current;
+          if (isContainerScrollMode(el) && el) {
+            el.scrollTop = listScrollYRef.current;
+          } else {
+            window.scrollTo({ top: listScrollYRef.current, behavior: 'auto' });
           }
         });
       }
@@ -683,7 +705,12 @@ export function App() {
     setVisibleCount(PAGE_SIZE);
   }
   useEffect(() => {
-    listScrollRef.current?.scrollTo({ top: 0 });
+    const el = listScrollRef.current;
+    if (isContainerScrollMode(el) && el) {
+      el.scrollTo({ top: 0 });
+    } else {
+      window.scrollTo({ top: 0 });
+    }
   }, [criteriaKey]);
   const visibleHospitals = filteredHospitals.slice(0, visibleCount);
 

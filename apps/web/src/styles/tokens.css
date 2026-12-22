@@ -86,10 +86,10 @@
 
   --font-mono: "Spline Sans Mono", "Noto Sans KR", monospace;
 
-  --text-title: 16px;
-  --text-body: 14px;
-  --text-sm: 12px;
-  --text-caption: 12px;
+  --text-title: 1rem;
+  --text-body: 0.875rem;
+  --text-sm: 0.75rem;
+  --text-caption: 0.75rem;
   --lh-body: 1.45;
 }
 
