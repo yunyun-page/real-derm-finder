@@ -303,8 +303,6 @@ export function Header({
               className="search-glass-input"
               placeholder="병원명·지역·도로명 검색"
               aria-label="피부과 전문의 병원 또는 지역 검색"
-              aria-expanded={showRecentSearches}
-              aria-controls={showRecentSearches ? 'search-recent-panel' : undefined}
               autoComplete="off"
               value={searchQuery}
               onFocus={() => {
@@ -339,11 +337,12 @@ export function Header({
             <div
               ref={recentPanelRef}
               id="search-recent-panel"
+              role="region"
+              aria-labelledby="search-recent-title"
               className="search-recent-panel glass-panel-strong"
-              aria-label="최근 검색어"
             >
               <div className="search-recent-header">
-                <span className="search-recent-title">최근 검색</span>
+                <span id="search-recent-title" className="search-recent-title">최근 검색</span>
                 {onClearRecentSearches && (
                   <button
                     type="button"
