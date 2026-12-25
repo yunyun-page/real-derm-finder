@@ -149,19 +149,7 @@ export async function fetchNearbyDermatologists(
     throw createAbortError(signal);
   }
 
-  const queryParams = new URLSearchParams({
-    lat: String(lat),
-    lng: String(lng),
-    xPos: String(lng),
-    yPos: String(lat),
-    radius: String(radius),
-    yadmNm: '피부과의원',
-    numOfRows: '1000',
-    _type: 'json',
-  });
-
-  const separator = API_BASE_URL.includes('?') ? '&' : '?';
-  const url = `${API_BASE_URL}${separator}${queryParams.toString()}`;
+  const url = buildHospitalRequestUrl(API_BASE_URL, lat, lng, radius);
 
   const createFallbackResult = async (): Promise<FetchDermatologistsResult> => ({
     hospitals: await getFallbackHospitals(lat, lng, radius),
