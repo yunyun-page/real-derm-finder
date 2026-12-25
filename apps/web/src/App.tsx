@@ -125,6 +125,7 @@ function getInitialDeepLinkHospitalId(): string | null {
 
 export function App() {
   const { themePreference, setThemePreference } = useTheme();
+  const isMobileViewport = useMediaQuery('(max-width: 1023px)');
   const {
     toastMessage,
     toastAction,
@@ -621,12 +622,13 @@ export function App() {
     const handlePopState = () => {
       if (modalHistoryPushedRef.current) {
         modalHistoryPushedRef.current = false;
+        dismissToast();
         setIsDetailOpen(false);
       }
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [dismissToast]);
 
   const handleSelectHospital = useCallback((hosp: Hospital) => {
     detailTriggerRef.current =
@@ -673,6 +675,7 @@ export function App() {
   );
 
   const handleCloseDetail = useCallback(() => {
+    dismissToast();
     setIsDetailOpen(false);
     if (modalHistoryPushedRef.current) {
       modalHistoryPushedRef.current = false;
@@ -684,7 +687,7 @@ export function App() {
         window.history.replaceState(null, '', url.toString());
       }
     }
-  }, []);
+  }, [dismissToast]);
 
   const handleCopyAddress = useCallback(
     async (address: string) => {
@@ -786,21 +789,17 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [updateScrollHint, visibleHospitals.length, filteredHospitals.length, isLoadingHospitals, hospitalLoadError, viewMode]);
 
-  const toastElement = toastMessage ? (
-    <div
-      key={toastKey}
-      className={`glass-toast ${toastAction ? 'is-action' : ''}`}
-      role="status"
-      aria-live="polite"
-    >
-      <span className="glass-toast-text">{toastMessage}</span>
-      {toastAction && (
-        <button type="button" className="glass-toast-action" onClick={handleToastAction}>
-          {toastAction.label}
-        </button>
-      )}
-    </div>
-  ) : null;
+  const toastNode = (
+    <Toast
+      message={toastMessage}
+      action={toastAction}
+      toastKey={toastKey}
+      onAction={handleToastAction}
+      onDismiss={dismissToast}
+      onPause={pauseToast}
+      onResume={resumeToast}
+    />
+  );
 
   return (
     <>
@@ -1097,22 +1096,14 @@ export function App() {
           </footer>
         </div>
 
-        <Toast
-          message={toastMessage}
-          action={toastAction}
-          toastKey={toastKey}
-          onAction={handleToastAction}
-          onDismiss={dismissToast}
-          onPause={pauseToast}
-          onResume={resumeToast}
-        />
+        {!isDetailOpen && toastNode}
 
         <HospitalDetailModal
           hospital={isDetailOpen ? selectedHospital : null}
           onCopyAddress={handleCopyAddress}
           onShareHospital={handleShareHospital}
           onClose={handleCloseDetail}
-          toast={isDetailOpen ? toastElement : null}
+          toast={isDetailOpen ? toastNode : null}
           triggerRef={detailTriggerRef}
         />
       </div>
