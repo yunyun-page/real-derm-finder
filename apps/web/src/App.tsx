@@ -125,6 +125,7 @@ function getInitialDeepLinkHospitalId(): string | null {
 
 export function App() {
   const { themePreference, setThemePreference } = useTheme();
+  const isMobileViewport = useMediaQuery('(max-width: 1023px)');
   const {
     toastMessage,
     toastAction,
@@ -622,6 +623,20 @@ export function App() {
       if (modalHistoryPushedRef.current) {
         modalHistoryPushedRef.current = false;
         setIsDetailOpen(false);
+        const trigger = detailTriggerRef.current;
+        if (trigger) {
+          window.requestAnimationFrame(() => {
+            if (
+              document.contains(trigger) &&
+              document.activeElement !== trigger &&
+              (document.activeElement === document.body ||
+                document.activeElement === document.documentElement ||
+                document.activeElement?.id === 'main-content')
+            ) {
+              trigger.focus({ preventScroll: true });
+            }
+          });
+        }
       }
     };
     window.addEventListener('popstate', handlePopState);
@@ -674,15 +689,11 @@ export function App() {
 
   const handleCloseDetail = useCallback(() => {
     setIsDetailOpen(false);
-    if (modalHistoryPushedRef.current) {
-      modalHistoryPushedRef.current = false;
-      window.history.back();
-    } else {
-      const url = new URL(window.location.href);
-      if (url.searchParams.has('hospital')) {
-        url.searchParams.delete('hospital');
-        window.history.replaceState(null, '', url.toString());
-      }
+    modalHistoryPushedRef.current = false;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('hospital')) {
+      url.searchParams.delete('hospital');
+      window.history.replaceState(null, '', url.toString());
     }
   }, []);
 

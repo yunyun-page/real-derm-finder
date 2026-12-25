@@ -1,6 +1,7 @@
-import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
+import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from 'react';
 import { type Hospital, sanitizePhoneForTel } from '@real-derm-finder/shared';
 import { formatDistance } from '../utils/location';
+import { getFocusableElements, getNextWrappedFocusIndex } from '../utils/modalFocusTrap';
 import {
   CloseIcon,
   CopyIcon,
@@ -70,6 +71,32 @@ export function HospitalDetailModal({
 
   if (!hospital) return null;
 
+  const handleDialogKeyDown = (e: KeyboardEvent<HTMLDialogElement>) => {
+    if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) {
+      return;
+    }
+
+    const dialog = dialogRef.current;
+    if (!dialog) {
+      return;
+    }
+
+    const focusables = getFocusableElements<HTMLElement>(dialog);
+    if (focusables.length === 0) {
+      e.preventDefault();
+      return;
+    }
+
+    const activeElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const currentIndex = activeElement ? focusables.indexOf(activeElement) : -1;
+    const nextIndex = getNextWrappedFocusIndex(focusables.length, currentIndex, e.shiftKey);
+
+    if (nextIndex !== null) {
+      e.preventDefault();
+      focusables[nextIndex]?.focus();
+    }
+  };
+
   const kakaoMapUrl = `https://map.kakao.com/link/search/${encodeURIComponent(hospital.name)}`;
   const naverMapUrl = `https://map.naver.com/v5/search/${encodeURIComponent(hospital.name)}`;
 
@@ -78,6 +105,7 @@ export function HospitalDetailModal({
       ref={dialogRef}
       className="modal-backdrop"
       aria-labelledby="hospital-modal-title"
+      onKeyDown={handleDialogKeyDown}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
