@@ -5,3 +5,6 @@
 
 # CORS 허용 오리진 (쉼표 구분)
 ALLOWED_ORIGINS=https://derm.yunyun.page,http://localhost:5173
+
+# 역지오코딩 프록시 upstream 재정의 (기본값 nominatim.openstreetmap.org)
+# NOMINATIM_BASE_URL=https://nominatim.openstreetmap.org

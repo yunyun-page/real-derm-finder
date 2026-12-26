@@ -13,7 +13,9 @@ import {
   type PinVariant,
 } from '../utils/mapMarkerLayout';
 
-const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OSM_TILES =
+  (typeof import.meta.env !== 'undefined' ? import.meta.env.VITE_OSM_TILE_URL : undefined) ||
+  'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
