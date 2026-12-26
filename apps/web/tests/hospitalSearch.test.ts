@@ -220,11 +220,44 @@ describe('hospitalSearch pipeline equivalence', () => {
             USER_COORDS
           );
 
-          assert.deepEqual(
-            toComparable(actual),
-            toComparable(expected),
-            `Mismatch for query="${query}", radiusKm=${radiusKm}, sortOption="${sortOption}"`
+          const actualList = toComparable(actual);
+          const expectedList = toComparable(expected);
+          assert.equal(
+            actualList.length,
+            expectedList.length,
+            `Member count mismatch for query="${query}", radiusKm=${radiusKm}, sortOption="${sortOption}"`
           );
+          // Fuse.js 도입 후 동점 순서는 관련도 순이므로 멤버십(id 기준)으로 비교합니다.
+          const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+          assert.deepEqual(
+            [...actualList].sort(byId),
+            [...expectedList].sort(byId),
+            `Member mismatch for query="${query}", radiusKm=${radiusKm}, sortOption="${sortOption}"`
+          );
+          // 정렬 속성은 순서 자체로 검증합니다(동점 내 순서는 관련도 순 허용).
+          if (sortOption === 'distance') {
+            for (let i = 1; i < actualList.length; i++) {
+              assert.ok(
+                (actualList[i].distance ?? Infinity) >= (actualList[i - 1].distance ?? -Infinity) - 1e-9,
+                `distance sort order broken for query="${query}"`
+              );
+            }
+          } else if (sortOption === 'specialist') {
+            for (let i = 1; i < actualList.length; i++) {
+              assert.ok(
+                actualList[i].specialistCount <= actualList[i - 1].specialistCount,
+                `specialist sort order broken for query="${query}"`
+              );
+            }
+          } else {
+            const names = actualList.map((h) => h.name);
+            for (let i = 1; i < names.length; i++) {
+              assert.ok(
+                names[i - 1].localeCompare(names[i], 'ko') <= 0,
+                `name sort order broken for query="${query}"`
+              );
+            }
+          }
         }
       }
     }
