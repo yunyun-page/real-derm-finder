@@ -8,6 +8,18 @@ function parseOptionalNumber(value: string | null): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+function isDataStale(updatedAt: string | null): boolean {
+  if (!updatedAt) return true;
+  try {
+    const updated = new Date(updatedAt).getTime();
+    if (Number.isNaN(updated)) return true;
+    const ageMs = Date.now() - updated;
+    return ageMs > 48 * 60 * 60 * 1000;
+  } catch {
+    return true;
+  }
+}
+
 async function handleHealth(request: Request, env: Env): Promise<Response> {
   const syncState = await readSyncState(env.SKIN_KV);
   const hasCachedCount =
@@ -25,12 +37,17 @@ async function handleHealth(request: Request, env: Env): Promise<Response> {
     updatedAt = cached?.updatedAt ?? null;
   }
 
+  const retryCount = syncState?.retryCount ?? 0;
+  const degraded =
+    isDataStale(updatedAt) || retryCount >= 3 || cachedCount === 0;
+
   return jsonWithCors(
     {
       status: 'ok',
       service: 'real-derm-finder',
       cachedCount,
       updatedAt,
+      degraded,
       syncState: syncState
         ? {
             retryCount: syncState.retryCount,

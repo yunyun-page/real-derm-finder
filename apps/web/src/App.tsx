@@ -144,6 +144,8 @@ export function App() {
   const [isLocating, setIsLocating] = useState<boolean>(true);
   const [hasLocationFix, setHasLocationFix] = useState<boolean>(false);
   const [locationDenied, setLocationDenied] = useState<boolean>(false);
+  const [manualLatInput, setManualLatInput] = useState<string>('');
+  const [manualLngInput, setManualLngInput] = useState<string>('');
 
   const [hospitals, setHospitals] = useState<Hospital[]>([]);
   const [isLoadingHospitals, setIsLoadingHospitals] = useState<boolean>(true);
@@ -544,6 +546,24 @@ export function App() {
     setHospitalLoadError(null);
     loadHospitals(userCoords.lat, userCoords.lng, radiusKm);
   }, [loadHospitals, radiusKm, userCoords.lat, userCoords.lng]);
+
+  // 위치 권한 거부 시 수동 좌표 입력 적용
+  const handleApplyManualCoords = useCallback(() => {
+    const lat = Number(manualLatInput.trim());
+    const lng = Number(manualLngInput.trim());
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < 33 || lat > 39 || lng < 124 || lng > 132) {
+      showToast('유효한 한국 내 좌표(위도 33~39, 경도 124~132)를 입력해 주세요.');
+      return;
+    }
+    setUserCoords({ lat, lng });
+    setHasLocationFix(true);
+    void reverseGeocode(lat, lng).then((name) => {
+      setLocationName(name);
+    });
+    loadHospitals(lat, lng, radiusKm);
+    setManualLatInput('');
+    setManualLngInput('');
+  }, [loadHospitals, manualLatInput, manualLngInput, radiusKm, showToast]);
 
   // 검색어에서 지역명 감지 시 해당 지역 심평원 데이터 병합 (이미 불러온 지역은 중복 요청 생략)
   useEffect(() => {
@@ -949,6 +969,46 @@ export function App() {
                   >
                     위치 재설정
                   </button>
+                  {locationDenied && (
+                    <div className="manual-coords-box" style={{ marginTop: '8px' }}>
+                      <label htmlFor="manual-lat" className="sr-only">
+                        위도
+                      </label>
+                      <input
+                        id="manual-lat"
+                        type="number"
+                        step="0.0001"
+                        placeholder="위도(예: 37.5665)"
+                        aria-label="수동 위치 위도"
+                        value={manualLatInput}
+                        onChange={(e) => setManualLatInput(e.target.value)}
+                        className="custom-radius-input"
+                        style={{ width: '110px', marginRight: '4px' }}
+                      />
+                      <label htmlFor="manual-lng" className="sr-only">
+                        경도
+                      </label>
+                      <input
+                        id="manual-lng"
+                        type="number"
+                        step="0.0001"
+                        placeholder="경도(예: 126.978)"
+                        aria-label="수동 위치 경도"
+                        value={manualLngInput}
+                        onChange={(e) => setManualLngInput(e.target.value)}
+                        className="custom-radius-input"
+                        style={{ width: '110px', marginRight: '4px' }}
+                      />
+                      <button
+                        type="button"
+                        className="glass-btn-primary"
+                        onClick={handleApplyManualCoords}
+                        aria-label="수동 위치 적용"
+                      >
+                        적용
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
               <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
@@ -986,7 +1046,9 @@ export function App() {
                       <p className="state-card-body">
                         일치하는 피부과 전문의 병원을 찾을 수 없습니다.
                         <br />
-                        다른 병원명이나 지역명(예: 강남, 분당, 서초 등)을 입력해 보세요.
+                        다른 병원명이나 지역명(예: 강남, 분당, 서초, 부산 해운대 등)을 입력해 보세요.
+                        <br />
+                        오타 없이 병원명 전체 또는 지역명+피부과 조합으로 다시 검색해 보세요.
                       </p>
                       <button
                         type="button"
@@ -994,6 +1056,17 @@ export function App() {
                                                 onClick={() => setSearchQuery('')}
                       >
                         검색어 초기화
+                      </button>
+                      <br />
+                      <button
+                        type="button"
+                        className="glass-btn"
+                        onClick={() => {
+                          setSearchQuery('');
+                          handleSelectRadius(50);
+                        }}
+                      >
+                        전국(50km)으로 넓혀 다시 검색
                       </button>
                     </>
                   ) : (

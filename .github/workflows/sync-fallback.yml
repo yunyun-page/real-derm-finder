@@ -1,0 +1,66 @@
+name: Sync Fallback Snapshot
+
+on:
+  schedule:
+    # 매월 1일 04:00 UTC에 폴백 스냅샷 재생성 후 PR 자동 생성
+    - cron: '0 4 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-fallback
+  cancel-in-progress: false
+
+jobs:
+  sync-fallback:
+    name: Fetch HIRA dermatologists and open fallback snapshot PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch HIRA dermatologists and write fallback snapshot
+        env:
+          HIRA_API_KEY: ${{ secrets.HIRA_API }}
+          HIRA_ENDPOINT: ${{ secrets.HIRA_ENDPOINT }}
+        run: |
+          if [ -z "$HIRA_API_KEY" ] || [ -z "$HIRA_ENDPOINT" ]; then
+            echo "::error::secrets.HIRA_API and secrets.HIRA_ENDPOINT must be set"
+            exit 1
+          fi
+          node --experimental-strip-types scripts/sync-fallback.mjs
+
+      - name: Sync snapshot date label in App.tsx
+        run: |
+          sed -i "s/FALLBACK_SNAPSHOT_DATE = '[0-9.]*'/FALLBACK_SNAPSHOT_DATE = '$(date +%Y.%m.%d)'/" apps/web/src/App.tsx
+
+      - name: Open pull request when snapshot changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- apps/web/public/data/fallbackHospitals.json apps/web/src/App.tsx; then
+            echo "Fallback snapshot unchanged; no PR needed"
+            exit 0
+          fi
+          BRANCH="fallback-snapshot-$(date +%Y%m%d)"
+          git checkout -b "$BRANCH"
+          git add apps/web/public/data/fallbackHospitals.json
+          git commit -m "chore(data): 폴백 스냅샷 자동 갱신 $(date +%Y-%m-%d)"
+          git push origin "$BRANCH"
+          gh pr create --base main --head "$BRANCH" --title "chore(data): 폴백 스냅샷 자동 갱신 $(date +%Y-%m-%d)" --body "월간 폴백 스냅샷 자동 재생성(HIRA sync-fallback.mjs). 리뷰 후 병합하세요." || echo "PR create skipped (already exists)"
