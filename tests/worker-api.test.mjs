@@ -214,6 +214,7 @@ describe('Worker API /api/health and /api/hospitals handlers', () => {
       service: 'real-derm-finder',
       cachedCount: SAMPLE_HOSPITALS.length,
       updatedAt: SAMPLE_SYNC_STATE.lastSuccessAt,
+      degraded: true,
       syncState: {
         retryCount: 0,
         retryAfter: null,
@@ -256,6 +257,7 @@ describe('Worker API /api/health and /api/hospitals handlers', () => {
         service: 'real-derm-finder',
         cachedCount: SAMPLE_HOSPITALS.length,
         updatedAt: SAMPLE_PAYLOAD.updatedAt,
+        degraded: true,
         syncState: { retryCount: 1, retryAfter: null },
       });
       assert.deepEqual(
@@ -282,6 +284,7 @@ describe('Worker API /api/health and /api/hospitals handlers', () => {
         service: 'real-derm-finder',
         cachedCount: SAMPLE_HOSPITALS.length,
         updatedAt: SAMPLE_PAYLOAD.updatedAt,
+        degraded: true,
         syncState: null,
       });
       assert.deepEqual(

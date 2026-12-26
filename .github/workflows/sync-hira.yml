@@ -70,3 +70,14 @@ jobs:
             attempt=$((attempt + 1))
             sleep "$delay"
           done
+
+      - name: Notify sync failure
+        if: failure()
+        env:
+          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK" ]; then
+            echo "SLACK_WEBHOOK secret not set; skipping notification"
+            exit 0
+          fi
+          curl -sS -X POST -H 'Content-type: application/json' --data "{\"text\":\"HIRA sync workflow failed: ${{ github.workflow }} run ${{ github.run_id }}\"}" "$SLACK_WEBHOOK" || echo "Slack notify failed"
