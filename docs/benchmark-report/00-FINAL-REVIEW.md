@@ -178,5 +178,12 @@ real-derm-finder(진짜 피부과 찾기)는 **HIRA 공공데이터 기반 피�
 - hospitoFind https://github.com/MikkyPrestige/hospitoFind · talk2doc https://github.com/univerxe/talk2doc · ai-derm-assistant https://github.com/ashhal-kaleem/ai-derm-assistant · kir25/geocoding · blood-bank-finder-live · gazaAidSync https://github.com/barhouum7/gazaAidSync · GoldenHour https://github.com/SarmaHighOnCode/GoldenHour · Emergency_Path_Finder https://github.com/piyush-thefool-dev/Emergency_Path_Finder · geohealth https://github.com/Muhammadabrarrayhan2/geohealth · Mini-Project https://github.com/r1shabhsharma05/Mini-Project · panic-support https://github.com/hasan2733/panic-support-website · OpenUpSA/hospital-finder https://github.com/OpenUpSA/hospital-finder (issues #48·#45) · hospitalsghana https://github.com/buildafrica/hospitalsghana · react-leaflet-cluster #50 https://github.com/akursat/react-leaflet-cluster/issues/50 · fleetyards #6577 https://github.com/fleetyards/fleetyards/pull/6577 · Nominatim 사례 climate-epidemics #112 https://github.com/idm-oxford/climate-epidemics/issues/112 · #3877 https://github.com/osm-search/Nominatim/issues/3877 · discussion #3801 https://github.com/osm-search/Nominatim/discussions/3801 · #3505 https://github.com/osm-search/Nominatim/discussions/3505 · 포럼 https://community.openstreetmap.org/t/nominatim-api-blocked-on-mobile/134784
 - 실측(본 에이전트): derm.yunyun.page HEAD CSP·/api/health cachedCount 1553 updatedAt 2026-12-24T23:28:11.132Z·/api/hospitals lat37.5665 lng126.978 radius3000 384ms count 25·all=true 1553건 163ms (2026-12-26)
 
-*미확인 잔여 일괄: 굿닥·닥터나우 병원 과금 단가·모든 서버/백엔드 스택·akd 상세 UX·Google Play 평점 텍스트 일부·라이선스 미표기 OSS 5곳·일본 클리닉 찾기(하위 에이전트 수신 실패 시)·Healthgrades/WebMD Featured 단가(on request).*
+*미확인 잔여 일괄: 굿닥·닥터나우 병원 과금 단가 일부·모든 서버/백엔드 스택 잔여·akd 연회비 금액·Google Play 평점 텍스트 일부·라이선스 미표기 OSS 5곳·Kaiser 파인더 리뷰 UI·NHS App·M3/EPARK 개별 리뷰 원문(403 차단)·Healthgrades/WebMD Trustpilot 원문(403)·Healthgrades/WebMD Featured 단가(on request)·굿닥 onlinebiz 세부·닥터나우 리뷰 저평가 요인 4~5위·모모 앱 존재 여부·FirstDerm 의사 네트워크 수수료·일본 M3 EPARK 리뷰 Top5 구체 사례(수집 실패).*
+
+## 3.3 공통 갈아타기 계기 패턴(글로벌 교차, 근거 기반) — Track 설계 입력
+1. 중개 수수료 구조 노출→직접 예약 회귀(Practo 마크업 1200 vs 800 50%·Zocdoc $540 surprise fee·Doctolib monopole 불만) — 가격 투명성 결여가 환자·공급자 동시 이탈 트리거.
+2. 리뷰 신뢰 붕괴→교차 검증 채널 이동(Healthgrades 부정 리뷰 미게재→WebMD·Google·Yelp 수시간 내 게재 후 이탈·Practo 승인제→word of mouth·Doctolib 공개 리뷰 부재=구전 의존).
+3. 예약 사후 대응 부재(취소·재조정·고객센터)→전화 채널 복귀(Doctolib appeler directement les cabinets·Practo 병원 수취 거부·Zocdoc 사무실 취소·재예약 강요).
+4. 공급자 비용 인상→플랫폼 탈출(Doctolib 99→149€ 계약 해지·Zocdoc $3,600→건당 전환기 NYU Langone·ENT & Allergy 해지·Practo cheap labour).
+5. 공공 무료 서비스 과잉 트리아지·게이트웨이 지체→민간/대면 이탈(Healthdirect 빨간 화면 ED 지시 $82·NHS GP gatekeeping→사립 전문의 referral letter 권고·FirstDerm US 40일 대기 타깃 마케팅·SkinVision 고위험 판정→대면 게이트웨이).
 

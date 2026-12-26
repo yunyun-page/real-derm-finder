@@ -14,8 +14,8 @@
 - 굿닥 웹=랜딩+검색 게이트·앱 본체(로그인/앱 다운로드 유도 실측). 필터 칩 열 IA 상단 12종+메인 배지 4종. 백신 가격 CTA 배너+굿봇 floating.
 - 현재: SPA 단독 풀페이지(웹 완결형), 필터=반경+정렬 2개뿐(FilterBar.tsx), 배지=전문의·거리(HospitalCard.tsx 22-31행).
 ### 축3 아키텍처
-- 굿닥 웹 Next.js SSR(실측 /_next/static). 앱 React Native 추정(bundleId asia.fast-track.goodoc, 미확인). 서버 미확인.
-- 현재: React+Vite SPA+Cloudflare Worker 통합(단일 Worker real-derm-finder). 채널 전략 차이(웹 게이트 vs 웹 완결).
+- 굿닥(채용공고 1차): 백엔드 Node.js·NestJS·TypeScript·TypeORM·React/Next.js·GraphQL/REST/WebSocket·MySQL·Redis·OpenSearch(Elasticsearch)·K8s/Helm/Jenkins·AWS·모바일 React Native+CodePush+GraphQL·EMR 연동 백엔드 Java/Kotlin·Spring Boot·FHIR R4(KR Core)·HL7·마이헬스웨이 연동·Series A 누적 투자 200억+(zighang·demoday 채용공고). 웹 Next.js SSR 실측.
+- 현재: React+Vite SPA+Cloudflare Worker 통합(단일 Worker real-derm-finder). 채널 전략 차이(웹 게이트 vs 웹 완결)·스택 단순성 우위(의존 최소).
 ### 축4 성능
 - 굿닥: 앱 본체 중심, 웹 정적 랜딩. 실측 수치 없음(미확인).
 - 현재: lazy InteractiveMap+vendor split(vite.config.ts 18-32행). 초기 로드 1회 KV 폴백 JSON 380KB 지연 로드(services/hira.ts 62-83행).
