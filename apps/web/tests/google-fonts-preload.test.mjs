@@ -63,10 +63,28 @@ function assertAsyncGoogleFonts(html, label) {
     `${label}: Google Fonts URL must keep display=swap`
   );
 
-  const onload = getAttr(preloadTag, 'onload') ?? '';
-  assert.ok(
-    onload.includes('this.onload=null') && onload.includes("this.rel='stylesheet'"),
-    `${label}: preload link must promote itself to rel='stylesheet' on load`
+  // CSP script-src 'self' 환경: 인라인 onload 핸들러는 차단되므로 외부 스크립트로 이관해야 합니다.
+  const onloadAttr = getAttr(preloadTag, 'onload') ?? '';
+  assert.equal(
+    onloadAttr,
+    '',
+    `${label}: preload link must not use inline onload handler (blocked under CSP script-src 'self')`
+  );
+  const linkId = getAttr(preloadTag, 'id');
+  assert.equal(
+    linkId,
+    'google-fonts-preload',
+    `${label}: preload link must carry id google-fonts-preload for the promote script`
+  );
+  const htmlWithoutNoscriptForScript = stripNoscriptBlocks(html);
+  const scriptTags = [...htmlWithoutNoscriptForScript.matchAll(/<script\b[^>]*>/gi)].map((m) => m[0]);
+  const fontsInitScripts = scriptTags.filter(
+    (tag) => (getAttr(tag, 'src') ?? '').includes('fonts-init.js')
+  );
+  assert.equal(
+    fontsInitScripts.length,
+    1,
+    `${label}: expected exactly one external /fonts-init.js promote script outside <noscript>`
   );
 
   // Confirm preconnect links are preserved

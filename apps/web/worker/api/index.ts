@@ -1,6 +1,7 @@
 import { calculateDistance, type HospitalsApiResponse } from '@real-derm-finder/shared';
 import { handlePreflight, jsonWithCors } from './cors';
 import { readCachedDermatologists, readSyncState } from './hiraClient';
+import { handleReverseGeocode } from './reverse';
 
 function parseOptionalNumber(value: string | null): number | null {
   if (value === null || value.trim() === '') return null;
@@ -121,6 +122,10 @@ export default {
 
       if (request.method === 'GET' && (path === '/api/hospitals' || path === '/')) {
         return await handleGetHospitals(request, env);
+      }
+
+      if (request.method === 'GET' && path === '/api/reverse') {
+        return await handleReverseGeocode(request, env);
       }
 
       return jsonWithCors({ error: 'Not found' }, { status: 404 }, request, env.ALLOWED_ORIGINS);
