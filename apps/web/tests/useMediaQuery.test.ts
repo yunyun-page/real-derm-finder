@@ -229,14 +229,22 @@ describe('useMediaQuery', () => {
 });
 
 describe('App responsive tabpanel wiring regression check', () => {
-  it('declares isMobileViewport via useMediaQuery("(max-width: 1023px)") before panel-map and panel-list bindings', () => {
+  it('declares isDesktop via useIsDesktop() and isMobileViewport before panel-map and panel-list bindings', () => {
     const appSource = readFileSync(resolve(import.meta.dirname, '../src/App.tsx'), 'utf8');
-    const declarationMatch = appSource.match(
-      /const\s+isMobileViewport\s*=\s*useMediaQuery\(['"]\(max-width:\s*1023px\)['"]\);/
+    const desktopMatch = appSource.match(/const\s+isDesktop\s*=\s*useIsDesktop\(\);/);
+    assert.ok(
+      desktopMatch && desktopMatch.index !== undefined,
+      'App.tsx must declare const isDesktop = useIsDesktop();'
+    );
+
+    const mobileMatch = appSource.match(/const\s+isMobileViewport\s*=\s*!isDesktop;/);
+    assert.ok(
+      mobileMatch && mobileMatch.index !== undefined,
+      'App.tsx must declare const isMobileViewport = !isDesktop;'
     );
     assert.ok(
-      declarationMatch && declarationMatch.index !== undefined,
-      'App.tsx must declare const isMobileViewport = useMediaQuery(\'(max-width: 1023px)\');'
+      mobileMatch.index > desktopMatch.index,
+      'isMobileViewport must be declared after isDesktop'
     );
 
     const panelMapIdx = appSource.indexOf("{isMobileViewport && viewMode === 'map' && (");
@@ -246,9 +254,9 @@ describe('App responsive tabpanel wiring regression check', () => {
     );
     const panelListTabIndexIdx = appSource.indexOf('tabIndex={isMobileViewport ? 0 : undefined}');
 
-    assert.ok(panelMapIdx > declarationMatch.index, 'panel-map must reference isMobileViewport after declaration');
-    assert.ok(panelListRoleIdx > declarationMatch.index, 'panel-list role must reference isMobileViewport after declaration');
-    assert.ok(panelListLabelIdx > declarationMatch.index, 'panel-list aria-labelledby must reference isMobileViewport after declaration');
-    assert.ok(panelListTabIndexIdx > declarationMatch.index, 'panel-list tabIndex must reference isMobileViewport after declaration');
+    assert.ok(panelMapIdx > mobileMatch.index, 'panel-map must reference isMobileViewport after declaration');
+    assert.ok(panelListRoleIdx > mobileMatch.index, 'panel-list role must reference isMobileViewport after declaration');
+    assert.ok(panelListLabelIdx > mobileMatch.index, 'panel-list aria-labelledby must reference isMobileViewport after declaration');
+    assert.ok(panelListTabIndexIdx > mobileMatch.index, 'panel-list tabIndex must reference isMobileViewport after declaration');
   });
 });

@@ -1379,31 +1379,7 @@
   color: var(--brand-primary);
 }
 
-/* Leaflet 커스텀 핀 & 어트리뷰션 */
-.leaflet-container {
-  font-family: inherit;
-  background: var(--color-bg-base);
-}
-
-.leaflet-tile-pane {
-  filter: grayscale(100%);
-}
-
-:root[data-theme="dark"] .leaflet-tile-pane {
-  filter: invert(100%) hue-rotate(180deg) grayscale(100%) brightness(94%) contrast(90%);
-}
-
-.leaflet-control-attribution {
-  background: var(--glass-bg-strong) !important;
-  color: var(--color-text-hint) !important;
-  border-top-left-radius: 4px;
-  font-size: var(--text-sm) !important;
-}
-
-.leaflet-control-attribution a {
-  color: var(--brand-primary) !important;
-}
-
+/* 커스텀 핀 */
 .derm-pin-wrapper {
   background: transparent;
   border: none;

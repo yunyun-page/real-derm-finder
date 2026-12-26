@@ -8,8 +8,13 @@ export function useMediaQuery(query: string): boolean {
       }
 
       const mediaQuery = window.matchMedia(query);
-      mediaQuery.addEventListener('change', onChange);
-      return () => mediaQuery.removeEventListener('change', onChange);
+      if (typeof mediaQuery.addEventListener === 'function') {
+        mediaQuery.addEventListener('change', onChange);
+        return () => mediaQuery.removeEventListener('change', onChange);
+      }
+
+      mediaQuery.addListener(onChange);
+      return () => mediaQuery.removeListener(onChange);
     },
     [query]
   );
