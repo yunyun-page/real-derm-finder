@@ -17,8 +17,7 @@ const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
-const MAX_RENDERED_MARKERS = 120;
-const CLUSTER_DISTANCE_PX = 34;
+
 
 /** "움직임 줄이기" 설정 사용자는 지도 이동 애니메이션 없이 즉시 이동합니다. */
 function shouldAnimateMap(): boolean {
@@ -160,6 +159,9 @@ export function InteractiveMap({
   const interactiveItemsRef = useRef<InteractiveMarkerItem[]>([]);
   const activeMarkerKeyRef = useRef<string | null>(null);
   const clusterCycleIndexRef = useRef<Map<string, number>>(new Map());
+  const clusterWorkerRef = useRef<Worker | null>(null);
+  const clusterTokenRef = useRef<number>(0);
+  const clusterLoadedKeyRef = useRef<string>('');
   const userMarkerRef = useRef<L.Marker | null>(null);
   const onSelectRef = useRef(onSelectHospital);
   const initialFocusRef = useRef(focusCoords);
@@ -240,91 +242,18 @@ export function InteractiveMap({
     [applyMarkerVisual]
   );
 
-  const relayoutMarkers = useCallback(() => {
-    const map = mapRef.current;
-    const markersLayer = markersLayerRef.current;
-    const clusterLayer = clusterLayerRef.current;
-    if (!map || !markersLayer || !clusterLayer) return;
+  const applyClusterGroups = useCallback(
+    (groups: ClusterGroup[]) => {
+      const map = mapRef.current;
+      const markersLayer = markersLayerRef.current;
+      const clusterLayer = clusterLayerRef.current;
+      if (!map || !markersLayer || !clusterLayer) return;
 
-    const { x: mapWidth, y: mapHeight } = map.getSize();
-    if (mapWidth <= 0 || mapHeight <= 0) return;
+      const { x: mapWidth, y: mapHeight } = map.getSize();
+      if (mapWidth <= 0 || mapHeight <= 0) return;
 
-    const selectedId = selectedHospitalIdRef.current;
-    const highlightedId = highlightedHospitalIdRef.current;
-    const entries = Array.from(markerEntriesRef.current.values());
-
-    // 선택된 핀을 우선 배치해 클러스터 기준점을 안정적으로 유지합니다. (호버로 클러스터가 재구성되지 않음)
-    entries.sort((a, b) => {
-      const aSel = a.hosp.id === selectedId ? 1 : 0;
-      const bSel = b.hosp.id === selectedId ? 1 : 0;
-      return bSel - aSel;
-    });
-
-    // 1. 화면 좌표 기준 근접 핀 클러스터링 (겹침 방지 및 WCAG 2.5.8 최소 타깃 간격 확보)
-    const groups: ClusterGroup[] = [];
-    for (const entry of entries) {
-      const pt = map.latLngToContainerPoint([entry.hosp.lat, entry.hosp.lng]);
-      const isSelected = entry.hosp.id === selectedId;
-      const isHighlighted = isSelected || entry.hosp.id === highlightedId;
-
-      let matched: ClusterGroup | null = null;
-      for (const group of groups) {
-        if (
-          Math.abs(pt.x - group.pt.x) < CLUSTER_DISTANCE_PX &&
-          Math.abs(pt.y - group.pt.y) < CLUSTER_DISTANCE_PX
-        ) {
-          matched = group;
-          break;
-        }
-      }
-
-      if (matched) {
-        matched.entries.push(entry);
-        matched.latSum += entry.hosp.lat;
-        matched.lngSum += entry.hosp.lng;
-        matched.hasSelected = matched.hasSelected || isSelected;
-        matched.hasHighlighted = matched.hasHighlighted || isHighlighted;
-        const count = matched.entries.length;
-        matched.pt = map.latLngToContainerPoint([matched.latSum / count, matched.lngSum / count]);
-      } else {
-        groups.push({
-          entries: [entry],
-          pt,
-          latSum: entry.hosp.lat,
-          lngSum: entry.hosp.lng,
-          hasSelected: isSelected,
-          hasHighlighted: isHighlighted,
-        });
-      }
-    }
-
-    // 중심점 이동으로 인해 다시 가까워진 그룹 병합
-    let merged = true;
-    while (merged) {
-      merged = false;
-      for (let i = 0; i < groups.length; i++) {
-        for (let j = i + 1; j < groups.length; j++) {
-          const gi = groups[i];
-          const gj = groups[j];
-          if (
-            Math.abs(gi.pt.x - gj.pt.x) < CLUSTER_DISTANCE_PX &&
-            Math.abs(gi.pt.y - gj.pt.y) < CLUSTER_DISTANCE_PX
-          ) {
-            gi.entries.push(...gj.entries);
-            gi.latSum += gj.latSum;
-            gi.lngSum += gj.lngSum;
-            gi.hasSelected = gi.hasSelected || gj.hasSelected;
-            gi.hasHighlighted = gi.hasHighlighted || gj.hasHighlighted;
-            const count = gi.entries.length;
-            gi.pt = map.latLngToContainerPoint([gi.latSum / count, gi.lngSum / count]);
-            groups.splice(j, 1);
-            merged = true;
-            break;
-          }
-        }
-        if (merged) break;
-      }
-    }
+      const selectedId = selectedHospitalIdRef.current;
+      const highlightedId = highlightedHospitalIdRef.current;
 
     // 2. 클러스터 레이어 초기화 및 개별/클러스터 마커 분류
     clusterLayer.clearLayers();
@@ -463,6 +392,143 @@ export function InteractiveMap({
     }
   }, [applyMarkerVisual]);
 
+  const handleClusterMessage = useCallback((event: MessageEvent) => {
+    const data = event.data as {
+      type: string;
+      clusters?: Array<Record<string, unknown>>;
+      token?: number;
+      zoom?: number;
+      reason?: string;
+    };
+    if (!data || data.type !== 'clusters') return;
+    if (typeof data.token !== 'number' || data.token !== clusterTokenRef.current) return;
+    const rawClusters = data.clusters;
+    if (!Array.isArray(rawClusters)) return;
+
+    const map = mapRef.current;
+    if (!map) return;
+
+    const selectedId = selectedHospitalIdRef.current;
+    const highlightedId = highlightedHospitalIdRef.current;
+    const entriesMap = markerEntriesRef.current;
+    const groups: ClusterGroup[] = [];
+
+    for (const feature of rawClusters) {
+      const props = (feature?.properties as Record<string, unknown>) || {};
+      const geometry = feature?.geometry as { type?: string; coordinates?: number[] } | undefined;
+      const coords = geometry?.coordinates;
+      if (!Array.isArray(coords) || coords.length < 2) continue;
+      const lng = Number(coords[0]);
+      const lat = Number(coords[1]);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+
+      const isCluster = typeof props.cluster_id === 'number';
+      if (!isCluster) {
+        const id = typeof props.id === 'string' ? props.id : null;
+        const entry = id ? entriesMap.get(id) : undefined;
+        if (!entry) continue;
+        const pt = map.latLngToContainerPoint([entry.hosp.lat, entry.hosp.lng]);
+        const isSelected = entry.hosp.id === selectedId;
+        groups.push({
+          entries: [entry],
+          pt,
+          latSum: entry.hosp.lat,
+          lngSum: entry.hosp.lng,
+          hasSelected: isSelected,
+          hasHighlighted: isSelected || entry.hosp.id === highlightedId,
+        });
+        continue;
+      }
+
+      const memberIds = Array.isArray(props.memberIds)
+        ? (props.memberIds as string[]).filter((id) => typeof id === 'string').sort()
+        : [];
+      const entries: MarkerEntry[] = [];
+      let latSum = 0;
+      let lngSum = 0;
+      for (const id of memberIds) {
+        const entry = entriesMap.get(id);
+        if (!entry) continue;
+        entries.push(entry);
+        latSum += entry.hosp.lat;
+        lngSum += entry.hosp.lng;
+      }
+      if (entries.length === 0) continue;
+      const count = entries.length;
+      const centerLat = latSum / count;
+      const centerLng = lngSum / count;
+      const pt = map.latLngToContainerPoint([centerLat, centerLng]);
+      let hasSelected = false;
+      let hasHighlighted = false;
+      for (const entry of entries) {
+        if (entry.hosp.id === selectedId) hasSelected = true;
+        if (entry.hosp.id === highlightedId) hasHighlighted = true;
+      }
+      groups.push({
+        entries,
+        pt,
+        latSum,
+        lngSum,
+        hasSelected,
+        hasHighlighted: hasSelected || hasHighlighted,
+      });
+    }
+
+    applyClusterGroups(groups);
+  }, [applyClusterGroups]);
+
+  // Supercluster Web Worker lazy 초기화 후 뷰포트 쿼리
+  const relayoutMarkers = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (!clusterWorkerRef.current) {
+      try {
+        const worker = new Worker(new URL('../utils/clusterWorker.ts', import.meta.url), {
+          type: 'module',
+        });
+        clusterWorkerRef.current = worker;
+        worker.onmessage = (event: MessageEvent) => {
+          handleClusterMessage(event);
+        };
+        worker.onerror = () => {
+          clusterWorkerRef.current = null;
+        };
+      } catch {
+        return;
+      }
+    }
+    const worker = clusterWorkerRef.current;
+    if (!worker) return;
+
+    const visibleHospitals = hospitals.slice();
+    if (selectedHospital && !visibleHospitals.some((h) => h.id === selectedHospital.id)) {
+      visibleHospitals.push(selectedHospital);
+    }
+    const visibleKey = visibleHospitals.map((h) => h.id).join(',');
+    if (clusterLoadedKeyRef.current !== visibleKey) {
+      clusterLoadedKeyRef.current = visibleKey;
+      worker.postMessage({
+        type: 'load',
+        hospitals: visibleHospitals.map((h) => ({ id: h.id, name: h.name, lat: h.lat, lng: h.lng })),
+      });
+    }
+
+    const bounds = map.getBounds();
+    const bbox: [number, number, number, number] = [
+      bounds.getWest(),
+      bounds.getSouth(),
+      bounds.getEast(),
+      bounds.getNorth(),
+    ];
+    const zoom = Math.round(map.getZoom());
+    clusterTokenRef.current += 1;
+    const token = clusterTokenRef.current;
+    worker.postMessage({ type: 'query', bbox, zoom, token });
+  }, [hospitals, selectedHospital, handleClusterMessage]);
+
+
+
   // 지도 초기화 (StrictMode 안전 마운트/해제)
   useEffect(() => {
     const el = containerRef.current;
@@ -570,6 +636,9 @@ export function InteractiveMap({
       interactiveItemsRef.current = [];
       activeMarkerKeyRef.current = null;
       userMarkerRef.current = null;
+      clusterWorkerRef.current?.terminate();
+      clusterWorkerRef.current = null;
+      clusterLoadedKeyRef.current = '';
     };
   }, [relayoutMarkers]);
 
@@ -614,7 +683,8 @@ export function InteractiveMap({
 
     selectedHospitalIdRef.current = selectedHospital?.id ?? null;
 
-    const visibleHospitals = hospitals.slice(0, MAX_RENDERED_MARKERS);
+    // A4: 120핀 상한 제거 — 전수 렌더(Supercluster가 뷰포트 외/겹침을 클러스터 처리)
+    const visibleHospitals = hospitals.slice();
     if (selectedHospital && !visibleHospitals.some((h) => h.id === selectedHospital.id)) {
       visibleHospitals.push(selectedHospital);
     }
@@ -680,11 +750,8 @@ export function InteractiveMap({
     map.panTo([selectedHospital.lat, selectedHospital.lng], { animate: shouldAnimateMap() });
   }, [selectedHospital]);
 
-  const displayedCount = Math.min(hospitals.length, MAX_RENDERED_MARKERS);
-  const pillText =
-    hospitals.length > MAX_RENDERED_MARKERS
-      ? `지도 핀 ${displayedCount}곳 표시 (전체 ${hospitals.length}곳)`
-      : `지도 위 핀을 눌러 상세 확인 · ${hospitals.length}곳`;
+  const displayedCount = hospitals.length;
+  const pillText = `지도 위 핀을 눌러 상세 확인 · ${displayedCount}곳`;
   const mapRegionLabel = locationName ? `${locationName} 주변 피부과 지도` : '주변 피부과 지도';
 
   return (
