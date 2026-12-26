@@ -1278,7 +1278,8 @@
 }
 
 /* 카드 hover/focus 시 지도 핀과 함께 강조 */
-.hospital-list li[data-hovered='true'] .hospital-card {
+.hospital-list li:hover .hospital-card,
+.hospital-list li:focus-within .hospital-card {
   border-color: var(--brand-primary);
   box-shadow: var(--glass-shadow-hover);
 }
