@@ -128,4 +128,36 @@ describe('Google Fonts async preload regression check', () => {
     const html = readFileSync(BUILT_HTML, 'utf8');
     assertAsyncGoogleFonts(html, 'apps/web/dist/client/index.html');
   });
+
+  it('guards fonts-init.js against missed load events on extreme cache hits', () => {
+    const scriptPath = resolve(WEB_DIR, 'public/fonts-init.js');
+    assert.ok(existsSync(scriptPath), 'public/fonts-init.js must exist');
+    const source = readFileSync(scriptPath, 'utf8');
+
+    // link load listener (normal path)
+    assert.ok(
+      source.includes("addEventListener('load'"),
+      'fonts-init.js must attach a load listener on the preload link'
+    );
+    // window load fallback: load event fired before external script execution (cache hit)
+    assert.ok(
+      source.includes("window.addEventListener('load'"),
+      'fonts-init.js must fall back to window load when the link load event was missed'
+    );
+    // already-loaded late execution: promote immediately
+    assert.ok(
+      source.includes("document.readyState === 'complete'"),
+      'fonts-init.js must promote immediately when executed after window load'
+    );
+    // idempotent guard so fallback cannot churn rel after promotion
+    assert.ok(
+      source.includes("link.getAttribute('rel') !== 'stylesheet'"),
+      'fonts-init.js must guard promotion with an idempotent rel check'
+    );
+    // no inline event handler pattern remains (CSP script-src self)
+    assert.ok(
+      !source.includes('onload='),
+      'fonts-init.js must not reintroduce inline onload handlers'
+    );
+  });
 });
