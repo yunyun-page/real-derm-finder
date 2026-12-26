@@ -125,6 +125,7 @@ function getInitialDeepLinkHospitalId(): string | null {
 
 export function App() {
   const { themePreference, setThemePreference } = useTheme();
+  const isMobileViewport = useMediaQuery('(max-width: 1023px)');
   const {
     toastMessage,
     toastAction,
