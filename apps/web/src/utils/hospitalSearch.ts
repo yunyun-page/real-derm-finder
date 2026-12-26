@@ -1,3 +1,4 @@
+import Fuse from 'fuse.js';
 import { calculateDistance, type Hospital, type SortOption } from '@real-derm-finder/shared';
 
 export interface Coordinates {
@@ -20,6 +21,7 @@ export interface IndexedHospital {
 /**
  * 병원 검색 대상 필드를 개행(`\n`)으로 결합해 한 번만 소문자로 정규화합니다.
  * 공백 기준으로 분리된 검색 토큰은 개행을 포함하지 않으므로 필드 경계를 넘어 매칭되지 않습니다.
+ * (Fuse.js 도입 후 searchText는 병합/디버깅용으로만 유지하며 매칭은 Fuse 필드 검색이 담당합니다.)
  */
 export function indexHospital(hospital: Hospital): IndexedHospital {
   return {
@@ -65,23 +67,26 @@ export function tokenizeSearchQuery(query: string): string[] {
 }
 
 /**
- * 사전 인덱싱된 병원이 모든 검색 토큰을 포함하는지(AND) 검사합니다.
+ * Fuse.js Token Search 인스턴스를 생성합니다.
+ * useTokenSearch: true — 다중 단어 각각 fuzzy 매칭 + BM25-style IDF 랭킹
+ * tokenMatch: 'all' — 모든 토큰 매칭(기존 AND 의미 유지)
  */
-export function matchesIndexedHospital(
-  entry: IndexedHospital,
-  tokens: readonly string[]
-): boolean {
-  for (let i = 0; i < tokens.length; i++) {
-    if (!entry.searchText.includes(tokens[i])) {
-      return false;
-    }
-  }
-  return true;
+function createFuseIndex(entries: readonly IndexedHospital[]): Fuse<IndexedHospital> {
+  return new Fuse<IndexedHospital>(entries as IndexedHospital[], {
+    keys: ['hospital.name', 'hospital.address', 'hospital.addressDetail', 'hospital.stationInfo'],
+    useTokenSearch: true,
+    tokenMatch: 'all',
+    includeScore: true,
+    threshold: 0.3,
+    ignoreLocation: true,
+    minMatchCharLength: 1,
+  });
 }
 
 /**
- * 사전 인덱싱된 목록을 토큰 AND 매칭으로 먼저 필터링한 뒤,
+ * 사전 인덱싱된 목록을 Fuse Token Search(오타 허용 AND)로 필터링한 뒤,
  * 매칭된 병원에 대해서만 거리를 1회 계산하고 얕게 복제해 반환합니다.
+ * 반환 순서는 Fuse 관련도 순이며 sortHospitals의 stable sort가 동점 시 이 순서를 유지합니다.
  */
 export function searchIndexedHospitals(
   indexedHospitals: readonly IndexedHospital[],
@@ -89,16 +94,18 @@ export function searchIndexedHospitals(
   userCoords: Coordinates,
   distanceFn: DistanceCalculator = calculateDistance
 ): Hospital[] {
+  if (tokens.length === 0) return [];
+  const fuse = createFuseIndex(indexedHospitals);
+  const query = tokens.join(' ');
+  const results = fuse.search(query);
   const matched: Hospital[] = [];
-  for (let i = 0; i < indexedHospitals.length; i++) {
-    const entry = indexedHospitals[i];
-    if (matchesIndexedHospital(entry, tokens)) {
-      const { hospital } = entry;
-      matched.push({
-        ...hospital,
-        distance: distanceFn(userCoords.lat, userCoords.lng, hospital.lat, hospital.lng),
-      });
-    }
+  for (let i = 0; i < results.length; i++) {
+    const { item } = results[i];
+    const { hospital } = item;
+    matched.push({
+      ...hospital,
+      distance: distanceFn(userCoords.lat, userCoords.lng, hospital.lat, hospital.lng),
+    });
   }
   return matched;
 }
@@ -129,6 +136,7 @@ export function filterNearbyHospitals(
 
 /**
  * 정렬 옵션에 따라 병원 목록의 새 정렬 배열을 반환합니다.
+ * (거리/전문의 정렬 우선; 동점 시 입력 순서=Fuse 관련도 순 유지로 score 보조)
  */
 export function sortHospitals(list: readonly Hospital[], sortOption: SortOption): Hospital[] {
   const sorted = [...list];
