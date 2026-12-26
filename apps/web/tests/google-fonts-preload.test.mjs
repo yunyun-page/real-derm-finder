@@ -63,10 +63,28 @@ function assertAsyncGoogleFonts(html, label) {
     `${label}: Google Fonts URL must keep display=swap`
   );
 
-  const onload = getAttr(preloadTag, 'onload') ?? '';
-  assert.ok(
-    onload.includes('this.onload=null') && onload.includes("this.rel='stylesheet'"),
-    `${label}: preload link must promote itself to rel='stylesheet' on load`
+  // CSP script-src 'self' 환경: 인라인 onload 핸들러는 차단되므로 외부 스크립트로 이관해야 합니다.
+  const onloadAttr = getAttr(preloadTag, 'onload') ?? '';
+  assert.equal(
+    onloadAttr,
+    '',
+    `${label}: preload link must not use inline onload handler (blocked under CSP script-src 'self')`
+  );
+  const linkId = getAttr(preloadTag, 'id');
+  assert.equal(
+    linkId,
+    'google-fonts-preload',
+    `${label}: preload link must carry id google-fonts-preload for the promote script`
+  );
+  const htmlWithoutNoscriptForScript = stripNoscriptBlocks(html);
+  const scriptTags = [...htmlWithoutNoscriptForScript.matchAll(/<script\b[^>]*>/gi)].map((m) => m[0]);
+  const fontsInitScripts = scriptTags.filter(
+    (tag) => (getAttr(tag, 'src') ?? '').includes('fonts-init.js')
+  );
+  assert.equal(
+    fontsInitScripts.length,
+    1,
+    `${label}: expected exactly one external /fonts-init.js promote script outside <noscript>`
   );
 
   // Confirm preconnect links are preserved
@@ -109,5 +127,37 @@ describe('Google Fonts async preload regression check', () => {
     }
     const html = readFileSync(BUILT_HTML, 'utf8');
     assertAsyncGoogleFonts(html, 'apps/web/dist/client/index.html');
+  });
+
+  it('guards fonts-init.js against missed load events on extreme cache hits', () => {
+    const scriptPath = resolve(WEB_DIR, 'public/fonts-init.js');
+    assert.ok(existsSync(scriptPath), 'public/fonts-init.js must exist');
+    const source = readFileSync(scriptPath, 'utf8');
+
+    // link load listener (normal path)
+    assert.ok(
+      source.includes("addEventListener('load'"),
+      'fonts-init.js must attach a load listener on the preload link'
+    );
+    // window load fallback: load event fired before external script execution (cache hit)
+    assert.ok(
+      source.includes("window.addEventListener('load'"),
+      'fonts-init.js must fall back to window load when the link load event was missed'
+    );
+    // already-loaded late execution: promote immediately
+    assert.ok(
+      source.includes("document.readyState === 'complete'"),
+      'fonts-init.js must promote immediately when executed after window load'
+    );
+    // idempotent guard so fallback cannot churn rel after promotion
+    assert.ok(
+      source.includes("link.getAttribute('rel') !== 'stylesheet'"),
+      'fonts-init.js must guard promotion with an idempotent rel check'
+    );
+    // no inline event handler pattern remains (CSP script-src self)
+    assert.ok(
+      !source.includes('onload='),
+      'fonts-init.js must not reintroduce inline onload handlers'
+    );
   });
 });
