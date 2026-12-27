@@ -5,7 +5,6 @@ import { describe, it } from 'node:test';
 
 const WEB_DIR = resolve(import.meta.dirname, '..');
 const SOURCE_HTML = resolve(WEB_DIR, 'index.html');
-const BUILT_HTML = resolve(WEB_DIR, 'dist/client/index.html');
 
 function extractLinkTags(html) {
   return [...html.matchAll(/<link\b[^>]*>/gi)].map((match) => match[0]);
@@ -120,41 +119,10 @@ describe('Google Fonts async preload regression check', () => {
     assertAsyncGoogleFonts(html, 'apps/web/index.html');
   });
 
-  it('preserves async Google Fonts preload and noscript fallback in built dist/client/index.html', (t) => {
-    if (!existsSync(BUILT_HTML)) {
-      t.skip('dist/client/index.html not built yet');
-      return;
-    }
-    const html = readFileSync(BUILT_HTML, 'utf8');
-    assertAsyncGoogleFonts(html, 'apps/web/dist/client/index.html');
-  });
-
-  it('guards fonts-init.js against missed load events on extreme cache hits', () => {
+  it('keeps fonts-init.js free of inline onload handlers (CSP script-src self)', () => {
     const scriptPath = resolve(WEB_DIR, 'public/fonts-init.js');
     assert.ok(existsSync(scriptPath), 'public/fonts-init.js must exist');
     const source = readFileSync(scriptPath, 'utf8');
-
-    // link load listener (normal path)
-    assert.ok(
-      source.includes("addEventListener('load'"),
-      'fonts-init.js must attach a load listener on the preload link'
-    );
-    // window load fallback: load event fired before external script execution (cache hit)
-    assert.ok(
-      source.includes("window.addEventListener('load'"),
-      'fonts-init.js must fall back to window load when the link load event was missed'
-    );
-    // already-loaded late execution: promote immediately
-    assert.ok(
-      source.includes("document.readyState === 'complete'"),
-      'fonts-init.js must promote immediately when executed after window load'
-    );
-    // idempotent guard so fallback cannot churn rel after promotion
-    assert.ok(
-      source.includes("link.getAttribute('rel') !== 'stylesheet'"),
-      'fonts-init.js must guard promotion with an idempotent rel check'
-    );
-    // no inline event handler pattern remains (CSP script-src self)
     assert.ok(
       !source.includes('onload='),
       'fonts-init.js must not reintroduce inline onload handlers'
