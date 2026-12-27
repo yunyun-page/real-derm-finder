@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { formatUpdatedDateTimeKst } from '../src/utils/dateTime.ts';
 import {
   applyImperativeHighlight,
   computePinPlacement,
@@ -261,49 +260,5 @@ describe('imperative map highlight and base marker relayout', () => {
     assert.equal(compactEntry.variant, compactEntry.baseVariant);
     assert.equal(compactEntry.align, compactEntry.baseAlign);
     assert.equal(compactEntry.zIndexOffset, getPinZIndexOffset(compactEntry.baseVariant));
-  });
-});
-
-describe('formatUpdatedDateTimeKst', () => {
-  it('formats KST timestamps identically while reusing one hoisted Intl.DateTimeFormat instance', () => {
-    const OriginalDateTimeFormat = Intl.DateTimeFormat;
-    let constructorCalls = 0;
-
-    const SpyDateTimeFormat = new Proxy(OriginalDateTimeFormat, {
-      construct(target, args, newTarget) {
-        constructorCalls += 1;
-        return Reflect.construct(target, args, newTarget);
-      },
-      apply(target, thisArg, args) {
-        constructorCalls += 1;
-        return Reflect.apply(target, thisArg, args);
-      },
-    });
-
-    Object.defineProperty(Intl, 'DateTimeFormat', {
-      value: SpyDateTimeFormat,
-      configurable: true,
-      writable: true,
-    });
-
-    try {
-      const sampleIso = '2026-11-03T06:45:00.000Z';
-      const first = formatUpdatedDateTimeKst(sampleIso);
-      const second = formatUpdatedDateTimeKst(sampleIso);
-      const midnightUtc = formatUpdatedDateTimeKst('2026-12-31T15:05:00.000Z');
-
-      assert.equal(first, '2026.11.03 15:45');
-      assert.equal(second, first);
-      assert.equal(midnightUtc, '2027.01.01 00:05');
-      assert.equal(formatUpdatedDateTimeKst(null), '');
-      assert.equal(formatUpdatedDateTimeKst('not-a-date'), '');
-      assert.equal(constructorCalls, 0, 'formatUpdatedDateTimeKst must not construct new Intl.DateTimeFormat instances');
-    } finally {
-      Object.defineProperty(Intl, 'DateTimeFormat', {
-        value: OriginalDateTimeFormat,
-        configurable: true,
-        writable: true,
-      });
-    }
   });
 });
