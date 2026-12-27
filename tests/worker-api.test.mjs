@@ -304,7 +304,7 @@ describe('Worker API /api/health and /api/hospitals handlers', () => {
       env
     );
     assert.equal(res1.status, 200);
-    assert.equal(res1.headers.get('Cache-Control'), 'public, max-age=300');
+    assert.equal(res1.headers.get('Cache-Control'), 'public, max-age=3600, stale-while-revalidate=86400');
     const body1 = await res1.json();
 
     // Second request using legacy xPos/yPos parameters
