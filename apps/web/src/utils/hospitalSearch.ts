@@ -78,6 +78,20 @@ function createFuseIndex(entries: readonly IndexedHospital[]): Fuse<IndexedHospi
 }
 
 /**
+ * 동일 배열 참조(useMemo 결과)에 대해 Fuse 인스턴스를 재사용해 검색 호출마다 인덱스를 재구축하지 않습니다.
+ */
+const fuseCache = new WeakMap<readonly IndexedHospital[], Fuse<IndexedHospital>>();
+
+function getFuseIndex(entries: readonly IndexedHospital[]): Fuse<IndexedHospital> {
+  let fuse = fuseCache.get(entries);
+  if (!fuse) {
+    fuse = createFuseIndex(entries);
+    fuseCache.set(entries, fuse);
+  }
+  return fuse;
+}
+
+/**
  * 사전 인덱싱된 목록을 Fuse Token Search(오타 허용 AND)로 필터링한 뒤,
  * 매칭된 병원에 대해서만 거리를 1회 계산하고 얕게 복제해 반환합니다.
  * 반환 순서는 Fuse 관련도 순이며 sortHospitals의 stable sort가 동점 시 이 순서를 유지합니다.
@@ -89,7 +103,7 @@ export function searchIndexedHospitals(
   distanceFn: DistanceCalculator = calculateDistance
 ): Hospital[] {
   if (tokens.length === 0) return [];
-  const fuse = createFuseIndex(indexedHospitals);
+  const fuse = getFuseIndex(indexedHospitals);
   const query = tokens.join(' ');
   const results = fuse.search(query);
   const matched: Hospital[] = [];
