@@ -10,7 +10,7 @@ Last updated: 2026-12-26 | Base commit: 8d946fb
 - `packages/shared` — `@real-derm-finder/shared` 공용 타입/유틸 (`geo.ts`, `hospital.ts`, `index.ts`)
 - `scripts` — `sync-hira.mjs`(데이터 동기화), `verify-web-build.mjs`(빌드 검증)
 - `tests` — 루트 통합 테스트 (`hira-service.test.mjs`, `worker-api.test.mjs`, `ts-loader.mjs`)
-- `.github/workflows` — `ci.yml`, `deploy.yml`, `sync-hira.yml`
+- `.github/workflows` — `ci.yml`, `sync-hira.yml`
 
 ## 3. Core Entry Points
 - `apps/web/src/main.tsx` — SPA 진입
