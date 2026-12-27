@@ -15,6 +15,7 @@ export const GEOCODER_USER_AGENT = 'real-derm-finder/1.0 (+https://derm.yunyun.p
 const UPSTREAM_TIMEOUT_MS = 3500;
 const CACHE_TTL_MS = 3600 * 1000;
 const DEFAULT_UPSTREAM_BASE = 'https://nominatim.openstreetmap.org';
+const CACHE_MAX_ENTRIES = 512;
 
 const ALLOWED_PARAMS = ['format', 'lat', 'lon', 'zoom', 'accept-language'];
 
@@ -39,6 +40,39 @@ function getCache(): Map<string, CacheEntry> {
 function getInFlight(): Map<string, Promise<UpstreamOutcome>> {
   if (!inFlightUpstream) inFlightUpstream = new Map();
   return inFlightUpstream;
+}
+
+/**
+ * 캐시 적중 시 엔트리를 Map 끝으로 이동해 LRU 순서를 유지합니다.
+ * 만료된 엔트리는 즉시 제거해 Map이 무제한으로 자라는 것을 방지합니다.
+ */
+function cacheTouch(cache: Map<string, CacheEntry>, key: string): CacheEntry | undefined {
+  const entry = cache.get(key);
+  if (entry === undefined) return undefined;
+  if (entry.expiresAt <= Date.now()) {
+    cache.delete(key);
+    return undefined;
+  }
+  cache.delete(key);
+  cache.set(key, entry);
+  return entry;
+}
+
+/**
+ * 캐시에 엔트리를 기록하고 상한을 초과하면 만료 항목 우선, 가장 오래된 항목부터 제거합니다.
+ */
+function cacheSet(cache: Map<string, CacheEntry>, key: string, entry: CacheEntry): void {
+  cache.set(key, entry);
+  if (cache.size <= CACHE_MAX_ENTRIES) return;
+  const now = Date.now();
+  for (const [k, e] of [...cache]) {
+    if (e.expiresAt <= now) cache.delete(k);
+  }
+  while (cache.size > CACHE_MAX_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
 }
 
 function cacheKey(search: URLSearchParams): string {
@@ -130,8 +164,8 @@ export async function handleReverseGeocode(
   const upstreamBase = env.NOMINATIM_BASE_URL?.trim() || DEFAULT_UPSTREAM_BASE;
 
   const cache = getCache();
-  const cached = cache.get(key);
-  if (cached && Date.now() < cached.expiresAt) {
+  const cached = cacheTouch(cache, key);
+  if (cached) {
     let parsed: unknown;
     try {
       parsed = JSON.parse(cached.body);
@@ -187,6 +221,6 @@ export async function handleReverseGeocode(
     );
   }
 
-  cache.set(key, { body: outcome.text, expiresAt: Date.now() + CACHE_TTL_MS });
+  cacheSet(cache, key, { body: outcome.text, expiresAt: Date.now() + CACHE_TTL_MS });
   return jsonWithCors(parsed, { status: 200 }, request, env.ALLOWED_ORIGINS);
 }

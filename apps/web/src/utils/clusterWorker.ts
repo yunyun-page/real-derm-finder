@@ -21,23 +21,16 @@ interface QueryRequest {
   token?: number;
 }
 
-interface LeavesRequest {
-  type: 'leaves';
-  clusterId: number;
-  limit: number;
-  offset: number;
+type WorkerMessage = ClusterRequest | QueryRequest;
+
+interface HospitalPointProperties {
+  id: string;
+  name: string;
 }
 
-interface ExpansionRequest {
-  type: 'expansion';
-  clusterId: number;
-}
+let index: Supercluster<HospitalPointProperties, HospitalPointProperties> | null = null;
 
-type WorkerMessage = ClusterRequest | QueryRequest | LeavesRequest | ExpansionRequest;
-
-let index: Supercluster<any, any> | null = null;
-
-function toGeoJson(hospitals: WorkerHospital[]): PointFeature<any>[] {
+function toGeoJson(hospitals: WorkerHospital[]): PointFeature<HospitalPointProperties>[] {
   return hospitals.map((h) => ({
     type: 'Feature' as const,
     id: h.id,
@@ -50,7 +43,7 @@ self.onmessage = (event: MessageEvent<WorkerMessage>) => {
   const msg = event.data;
   try {
     if (msg.type === 'load') {
-      index = new Supercluster<any, any>({
+      index = new Supercluster<HospitalPointProperties, HospitalPointProperties>({
         radius: 34,
         maxZoom: 19,
         minPoints: 2,
@@ -67,12 +60,12 @@ self.onmessage = (event: MessageEvent<WorkerMessage>) => {
       const current = index;
       const clusters = current.getClusters(msg.bbox, msg.zoom);
       const enriched = clusters.map((feature) => {
-        const props = feature.properties as Record<string, unknown>;
-        if (props && typeof props.cluster_id === 'number') {
-          const leaves = current.getLeaves(props.cluster_id as number, Infinity, 0);
+        const props = feature.properties;
+        if (props && 'cluster_id' in props && typeof props.cluster_id === 'number') {
+          const leaves = current.getLeaves(props.cluster_id, Infinity, 0);
           const memberIds = leaves
             .map((leaf) => {
-              const leafProps = leaf.properties as Record<string, unknown> | undefined;
+              const leafProps = leaf.properties;
               return typeof leafProps?.id === 'string' ? leafProps.id : null;
             })
             .filter((id): id is string => id !== null);
@@ -81,16 +74,6 @@ self.onmessage = (event: MessageEvent<WorkerMessage>) => {
         return feature;
       });
       self.postMessage({ type: 'clusters', clusters: enriched, token: msg.token });
-      return;
-    }
-    if (msg.type === 'leaves') {
-      const leaves = index.getLeaves(msg.clusterId, msg.limit, msg.offset);
-      self.postMessage({ type: 'leaves-result', leaves });
-      return;
-    }
-    if (msg.type === 'expansion') {
-      const zoom = index.getClusterExpansionZoom(msg.clusterId);
-      self.postMessage({ type: 'expansion-result', zoom });
       return;
     }
   } catch (err) {

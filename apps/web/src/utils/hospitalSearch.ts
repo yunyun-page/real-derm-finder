@@ -15,20 +15,14 @@ export type DistanceCalculator = (
 
 export interface IndexedHospital {
   hospital: Hospital;
-  searchText: string;
 }
 
 /**
- * 병원 검색 대상 필드를 개행(`\n`)으로 결합해 한 번만 소문자로 정규화합니다.
- * 공백 기준으로 분리된 검색 토큰은 개행을 포함하지 않으므로 필드 경계를 넘어 매칭되지 않습니다.
- * (Fuse.js 도입 후 searchText는 병합/디버깅용으로만 유지하며 매칭은 Fuse 필드 검색이 담당합니다.)
+ * 병원 검색 대상 필드를 그대로 유지한 인덱싱 엔트리를 반환합니다.
+ * 매칭은 Fuse 필드 검색(`hospital.name`/`address`/`addressDetail`/`stationInfo`)이 담당합니다.
  */
 export function indexHospital(hospital: Hospital): IndexedHospital {
-  return {
-    hospital,
-    searchText:
-      `${hospital.name}\n${hospital.address}\n${hospital.addressDetail}\n${hospital.stationInfo}`.toLowerCase(),
-  };
+  return { hospital };
 }
 
 /**
