@@ -60,7 +60,7 @@ real-derm-finder/
 ```
 
 ## Deployment
-`main` 브랜치 푸시 시 `.github/workflows/deploy.yml`이 린트·타입체크·빌드 후 단일 Worker(`real-derm-finder`)로 자동 배포합니다(커스텀 도메인 `derm.yunyun.page` 연결). 정기 동기화는 `.github/workflows/sync-hira.yml`이 매일 04:17 KST(`17 19 * * *`)에 러너에서 `scripts/sync-hira.mjs`를 실행해 KV에 직접 bulk put 합니다. PR은 `.github/workflows/ci.yml`에서 동일 검증을 수행합니다.
+`main` 브랜치 푸시 시 `.github/workflows/ci.yml`이 린트·타입체크·빌드·테스트·dry-run 검증 후 단일 Worker(`real-derm-finder`)로 자동 배포합니다(커스텀 도메인 `derm.yunyun.page` 연결; 배포 스텝은 main push 전용). 정기 동기화는 `.github/workflows/sync-hira.yml`이 매일 04:17 KST(`17 19 * * *`)에 러너에서 `scripts/sync-hira.mjs`를 실행해 KV에 직접 bulk put 합니다. PR은 동일 `ci.yml`에서 검증을 수행합니다.
 
 배포 전 GitHub Secrets 등록(원본): `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ALLOWED_ORIGINS`, `HIRA_API`, `HIRA_ENDPOINT`.
 
