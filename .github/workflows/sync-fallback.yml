@@ -60,7 +60,7 @@ jobs:
           fi
           BRANCH="fallback-snapshot-$(date +%Y%m%d)"
           git checkout -b "$BRANCH"
-          git add apps/web/public/data/fallbackHospitals.json
+          git add apps/web/public/data/fallbackHospitals.json apps/web/src/App.tsx
           git commit -m "chore(data): 폴백 스냅샷 자동 갱신 $(date +%Y-%m-%d)"
           git push origin "$BRANCH"
           gh pr create --base main --head "$BRANCH" --title "chore(data): 폴백 스냅샷 자동 갱신 $(date +%Y-%m-%d)" --body "월간 폴백 스냅샷 자동 재생성(HIRA sync-fallback.mjs). 리뷰 후 병합하세요." || echo "PR create skipped (already exists)"
