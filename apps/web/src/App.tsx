@@ -166,7 +166,6 @@ export function App() {
   const primaryAbortControllerRef = useRef<AbortController | null>(null);
   const regionAbortControllerRef = useRef<AbortController | null>(null);
   const fetchedRegionKeysRef = useRef<Set<string>>(new Set());
-  const hospitalsCountRef = useRef<number>(0);
   const locationRequestIdRef = useRef<number>(0);
   const locationRequestPendingRef = useRef<boolean>(false);
   const hasLocationFixRef = useRef<boolean>(false);
@@ -584,7 +583,7 @@ export function App() {
     const timer = window.setTimeout(async () => {
       if (!isMounted || fetchedRegionKeysRef.current.has(regionKey)) return;
 
-      const shouldShowLoading = hospitalsCountRef.current === 0;
+      const shouldShowLoading = hospitalCountRef.current === 0;
       if (shouldShowLoading) {
         setIsLoadingHospitals(true);
       }
