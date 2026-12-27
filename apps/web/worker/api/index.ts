@@ -97,7 +97,7 @@ async function handleGetHospitals(request: Request, env: Env): Promise<Response>
     };
     return jsonWithCors(
       body,
-      { status: 200, headers: { 'Cache-Control': 'public, max-age=300' } },
+      { status: 200, headers: { 'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400' } },
       request,
       env.ALLOWED_ORIGINS
     );
