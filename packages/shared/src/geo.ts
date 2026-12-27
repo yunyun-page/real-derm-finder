@@ -135,14 +135,31 @@ export const REGION_COORDS: Record<string, { lat: number; lng: number }> = {
 };
 
 /**
+ * 부분일치 후보를 길이 내림차순(동점 시 원본 순서)으로 정렬해 둔 키 목록.
+ * 객체 순회 순서에 의존하지 않고 가장 구체적인(긴) 지역명이 우선 매칭되도록 합니다.
+ */
+const REGION_KEYS_BY_LENGTH: readonly string[] = Object.keys(REGION_COORDS)
+  .map((key, index) => ({ key, index }))
+  .sort((a, b) => b.key.length - a.key.length || a.index - b.index)
+  .map((item) => item.key);
+
+/**
  * 검색어에서 지역명이 포함되어 있는지 확인하고 중심 좌표 반환
  */
 export function getRegionCoords(query: string): { lat: number; lng: number; regionName: string } | null {
   const clean = query.trim().replace(/\s+/g, '');
   if (!clean) return null;
 
-  for (const [key, coords] of Object.entries(REGION_COORDS)) {
-    if (clean === key || clean.includes(key)) {
+  for (const key of REGION_KEYS_BY_LENGTH) {
+    if (clean === key) {
+      const coords = REGION_COORDS[key];
+      return { ...coords, regionName: key };
+    }
+  }
+
+  for (const key of REGION_KEYS_BY_LENGTH) {
+    if (clean.includes(key)) {
+      const coords = REGION_COORDS[key];
       return { ...coords, regionName: key };
     }
   }
