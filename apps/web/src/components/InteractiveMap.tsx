@@ -529,9 +529,21 @@ export function InteractiveMap({
     worker.postMessage({ type: 'query', bbox, zoom, token });
   }, [hospitals, selectedHospital, handleClusterMessage]);
 
+  // 최신 relayoutMarkers를 ref에 보관해 지도 초기화 effect의 의존성에서 분리합니다.
+  const relayoutMarkersRef = useRef<() => void>(relayoutMarkers);
+  useEffect(() => {
+    relayoutMarkersRef.current = relayoutMarkers;
+  }, [relayoutMarkers]);
+
+  // 지도 이벤트에서 최신 relayoutMarkers를 호출하는 안정적인 래퍼
+  const triggerRelayout = useCallback(() => {
+    relayoutMarkersRef.current();
+  }, []);
+
 
 
   // 지도 초기화 (StrictMode 안전 마운트/해제)
+  // triggerRelayout는 빈 deps로 안정적이므로 의존성 배열에 포함하지 않습니다.
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -613,20 +625,20 @@ export function InteractiveMap({
     markerPane?.addEventListener('focusin', handleMarkerFocusIn);
     markerPane?.addEventListener('keydown', handleMarkerKeyDown);
 
-    map.on('zoomend', relayoutMarkers);
-    map.on('moveend', relayoutMarkers);
+    map.on('zoomend', triggerRelayout);
+    map.on('moveend', triggerRelayout);
 
     const resizeObserver = new ResizeObserver(() => {
       map.invalidateSize();
-      relayoutMarkers();
+      triggerRelayout();
     });
     resizeObserver.observe(el);
 
     return () => {
       markerPane?.removeEventListener('focusin', handleMarkerFocusIn);
       markerPane?.removeEventListener('keydown', handleMarkerKeyDown);
-      map.off('zoomend', relayoutMarkers);
-      map.off('moveend', relayoutMarkers);
+      map.off('zoomend', triggerRelayout);
+      map.off('moveend', triggerRelayout);
       resizeObserver.disconnect();
       map.remove();
       mapRef.current = null;
@@ -642,7 +654,7 @@ export function InteractiveMap({
       clusterWorkerRef.current = null;
       clusterLoadedKeyRef.current = '';
     };
-  }, [relayoutMarkers]);
+  }, [triggerRelayout]);
 
   // 포커스 좌표(GPS 갱신 또는 지역명 검색) 변경 시 중심 이동
   useEffect(() => {
@@ -679,6 +691,7 @@ export function InteractiveMap({
   }, [userCoords.lat, userCoords.lng]);
 
   // 병원 마커: id 기준으로 재사용하고, 화면 공간 충돌 검사로 라벨/컴팩트 핀을 자동 배치합니다.
+  // relayoutMarkers는 hospitals/selectedHospital 변경 시에만 재실행하면 되므로 의존성에서 제외합니다.
   useEffect(() => {
     const layer = markersLayerRef.current;
     if (!layer) return;
