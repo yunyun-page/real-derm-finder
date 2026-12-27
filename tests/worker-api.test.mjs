@@ -323,11 +323,8 @@ describe('Worker API /api/health and /api/hospitals handlers', () => {
     assert.equal(body1.hospitals[0].distance, 0);
     assert.ok(body1.hospitals[1].distance > 0);
 
-    // Request with all=true verifies cached hospital objects were not mutated with distance
-    const resAll = await apiWorker.fetch(
-      new Request('https://example.com/api/hospitals?all=true'),
-      env
-    );
+    // 캐시된 병원 객체에 distance가 주입되지 않았는지 확인(객체 비변형)
+    const resAll = await apiWorker.fetch(new Request('https://example.com/api/hospitals'), env);
     const bodyAll = await resAll.json();
     assert.equal(calls.length, 1);
     assert.equal('distance' in bodyAll.hospitals[0], false);

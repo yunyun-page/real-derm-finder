@@ -64,7 +64,6 @@ async function handleHealth(request: Request, env: Env): Promise<Response> {
 
 async function handleGetHospitals(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  const wantAll = url.searchParams.get('all') === 'true';
   const lat = parseOptionalNumber(url.searchParams.get('lat') ?? url.searchParams.get('yPos'));
   const lng = parseOptionalNumber(url.searchParams.get('lng') ?? url.searchParams.get('xPos'));
   const rawRadius = parseOptionalNumber(url.searchParams.get('radius'));
@@ -75,7 +74,7 @@ async function handleGetHospitals(request: Request, env: Env): Promise<Response>
   if (cached) {
     let resultList = cached.hospitals;
 
-    if (!wantAll && lat !== null && lng !== null) {
+    if (lat !== null && lng !== null) {
       const withDistance = cached.hospitals.map((hosp) => ({
         ...hosp,
         distance: calculateDistance(lat, lng, hosp.lat, hosp.lng),
