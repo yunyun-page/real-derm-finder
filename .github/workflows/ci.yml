@@ -3,8 +3,17 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'research/**'
+      - '**.md'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'research/**'
+      - '**.md'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,7 +24,7 @@ concurrency:
 
 jobs:
   build-and-verify:
-    name: Lint, Typecheck, Build & Dry-Run
+    name: Lint, Typecheck, Build, Verify & Deploy
     runs-on: ubuntu-latest
 
     steps:
@@ -29,7 +38,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --no-audit --fund=false
 
       - name: Generate Cloudflare Worker types
         run: npm run cf:types
@@ -49,5 +58,20 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Wrangler deploy dry-run
-        run: npm run deploy:dry-run
+      - name: Wrangler deploy dry-run (already-built dist)
+        working-directory: apps/web
+        run: npx wrangler deploy --dry-run
+
+      - name: Deploy Worker (main push or manual dispatch on main)
+        if: github.ref == 'refs/heads/main'
+        working-directory: apps/web
+        env:
+          ALLOWED_ORIGINS: ${{ secrets.ALLOWED_ORIGINS }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$ALLOWED_ORIGINS" ]; then
+            echo "::error::secrets.ALLOWED_ORIGINS must be set"
+            exit 1
+          fi
+          npx wrangler deploy --var ALLOWED_ORIGINS:"$ALLOWED_ORIGINS"
