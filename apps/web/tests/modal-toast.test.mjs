@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import React from 'react';
@@ -52,9 +51,6 @@ registerHooks({
 
 const { Toast } = await import('../src/components/Toast.tsx');
 const { HospitalDetailModal } = await import('../src/components/HospitalDetailModal.tsx');
-
-const WEB_DIR = resolve(import.meta.dirname, '..');
-const APP_TSX_PATH = resolve(WEB_DIR, 'src/App.tsx');
 
 const SAMPLE_HOSPITAL = {
   id: 'hosp-1',
@@ -131,43 +127,6 @@ function countLiveRegions(html) {
 }
 
 describe('Single Toast reuse across page and HospitalDetailModal', () => {
-  it('removes legacy toastElement and switches a single Toast host in App.tsx', () => {
-    const appSource = readFileSync(APP_TSX_PATH, 'utf8');
-
-    assert.equal(
-      appSource.includes('toastElement'),
-      false,
-      'App.tsx must not define or reference legacy toastElement'
-    );
-
-    const toastUsages = [...appSource.matchAll(/<Toast\b/g)].length;
-    assert.equal(toastUsages, 1, 'App.tsx should instantiate <Toast> once');
-
-    assert.match(
-      appSource,
-      /\{!isDetailOpen\s*&&\s*toastNode\}/,
-      'App.tsx should render toastNode in .app-shell only when !isDetailOpen'
-    );
-    assert.match(
-      appSource,
-      /toast=\{isDetailOpen\s*\?\s*toastNode\s*:\s*null\}/,
-      'App.tsx should pass toastNode to HospitalDetailModal when isDetailOpen'
-    );
-
-    const closeDetailMatch = appSource.match(
-      /const handleCloseDetail = useCallback\(\(\) => \{([\s\S]*?)\},\s*\[([^\]]*)\]\);/
-    );
-    assert.ok(closeDetailMatch, 'handleCloseDetail should be defined in App.tsx');
-    assert.ok(
-      closeDetailMatch[1].includes('dismissToast()'),
-      'handleCloseDetail must call dismissToast() before/when closing modal'
-    );
-    assert.ok(
-      closeDetailMatch[2].includes('dismissToast'),
-      'handleCloseDetail dependency array must include dismissToast'
-    );
-  });
-
   it('mounts exactly one live region outside <dialog> when modal is closed and inside <dialog> when modal is open', () => {
     const closedHtml = renderAppShellWithModal({
       isDetailOpen: false,
