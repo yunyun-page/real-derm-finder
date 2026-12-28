@@ -1159,23 +1159,19 @@ export function App() {
           <footer className="app-footer">
             <div className="glass-panel footer-glass-box">
               <div className="footer-copy">
-                <p className="footer-lead">
-                  본 서비스는 건강보험심사평가원 병원정보서비스 공공데이터를 기반으로 제공됩니다.
-                </p>
-                <p className="footer-sub">
-                  의료법 제56조를 준수하며, 환자 유인·알선이나 특정 병원 광고 수수료를 수취하지 않습니다.
-                </p>
+                <p className="footer-lead">건강보험심사평가원 공공데이터 기반</p>
+                <p className="footer-sub">· 의료법 제56조 준수 (비영리·광고 수수료 없음)</p>
               </div>
               <p className="footer-data-meta">
                 {(() => {
                   const formattedDateTime = formatUpdatedDateTimeKst(dataUpdatedAt);
                   if (formattedDateTime) {
-                    return `데이터 기준: 심평원 실시간 캐시 · 마지막 갱신 ${formattedDateTime} (KST)`;
+                    return `심평원 실시간 캐시 · ${formattedDateTime} (KST)`;
                   }
                   if (isFallbackData) {
-                    return `데이터 기준: 내장 데이터 (${FALLBACK_SNAPSHOT_DATE} 기준)`;
+                    return `내장 데이터 (${FALLBACK_SNAPSHOT_DATE} 기준)`;
                   }
-                  return '데이터 기준: 갱신 정보 확인 중...';
+                  return '갱신 정보 확인 중...';
                 })()}
               </p>
             </div>
