@@ -208,11 +208,7 @@ export function FilterBar({
               <span>{radiusKm}km</span>
               <span
                 aria-hidden="true"
-                style={{
-                  display: 'inline-flex',
-                  transform: isRadiusMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                  transition: 'transform 0.18s ease',
-                }}
+                className={isRadiusMenuOpen ? 'filter-chevron is-open' : 'filter-chevron'}
               >
                 <ChevronDownIcon size={13} />
               </span>
@@ -250,7 +246,7 @@ export function FilterBar({
                             {km}km{km === 3 ? ' (기본)' : ''}
                           </span>
                           {isSelected && (
-                            <span style={{ color: 'var(--brand-primary)', display: 'inline-flex' }}>
+                            <span className="dropdown-check-icon">
                               <CheckIcon size={14} />
                             </span>
                           )}
@@ -274,7 +270,7 @@ export function FilterBar({
                           직접 입력 {![3, 5, 10].includes(radiusKm) ? `(${radiusKm}km)` : ''}
                         </span>
                         {![3, 5, 10].includes(radiusKm) && (
-                          <span style={{ color: 'var(--brand-primary)', display: 'inline-flex' }}>
+                          <span className="dropdown-check-icon">
                             <CheckIcon size={14} />
                           </span>
                         )}
@@ -363,11 +359,7 @@ export function FilterBar({
             <span>{activeSortLabel}</span>
             <span
               aria-hidden="true"
-              style={{
-                display: 'inline-flex',
-                transform: isSortMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                transition: 'transform 0.18s ease',
-              }}
+              className={isSortMenuOpen ? 'filter-chevron is-open' : 'filter-chevron'}
             >
               <ChevronDownIcon size={13} />
             </span>
@@ -403,7 +395,7 @@ export function FilterBar({
                       <div className="dropdown-item-row">
                         <span className="dropdown-item-label">{opt.label}</span>
                         {isSelected && (
-                          <span style={{ color: 'var(--brand-primary)', display: 'inline-flex' }}>
+                          <span className="dropdown-check-icon">
                             <CheckIcon size={14} />
                           </span>
                         )}

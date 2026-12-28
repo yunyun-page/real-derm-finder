@@ -22,8 +22,11 @@
   gap: 12px;
 }
 
-/* 헤더 패널 */
+/* 헤더 패널: 차분한 파치먼트 표면 + 1px 헤어라인 */
 .glass-header {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
   border-radius: var(--radius-panel);
   padding: 12px;
   display: flex;
@@ -70,16 +73,19 @@
   background: transparent;
   opacity: 1;
   text-decoration: none;
-  transition: transform 0.12s ease-out;
+  transition: transform var(--duration-press) var(--ease-out);
 }
 
-.hub-logo-link:hover {
-  transform: scale(1.06);
+@media (hover: hover) and (pointer: fine) {
+  .hub-logo-link:hover {
+    transform: scale(1.06);
+  }
 }
 
 .hub-logo-img {
   width: 32px;
   height: 32px;
+  flex-shrink: 0;
   border: none;
   border-radius: 0;
   display: block;
@@ -133,7 +139,7 @@
   font-size: 1.125rem;
   font-weight: 700;
   color: var(--color-text-strong);
-  letter-spacing: -0.2px;
+  letter-spacing: -0.02em;
   line-height: 1.44;
 }
 
@@ -198,7 +204,15 @@
   font-weight: 600;
   line-height: 1.35;
   cursor: pointer;
-  transition: all 0.12s ease-out;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
+}
+
+.view-segment-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .view-segment-btn.is-active {
@@ -206,6 +220,12 @@
   color: var(--color-on-primary);
   font-weight: 600;
   box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .view-segment-btn:not(.is-active):hover {
+    color: var(--color-text-strong);
+  }
 }
 
 /* 모바일 테마 토글 (데스크톱 세그먼트는 1024px 이상에서 노출) */
@@ -223,17 +243,21 @@
   cursor: pointer;
   flex-shrink: 0;
   transition:
-    transform 0.12s ease-out,
-    background-color 0.12s ease-out,
-    border-color 0.12s ease-out;
+    transform var(--duration-press) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 
-.theme-toggle-btn:hover {
-  background: var(--glass-bg-hover);
-  border-color: var(--glass-border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .theme-toggle-btn:hover {
+    background: var(--glass-bg-hover);
+    border-color: var(--glass-border-strong);
+    color: var(--color-text-strong);
+  }
 }
 
-.theme-toggle-btn:active {
+.theme-toggle-btn:active:not(:disabled) {
   transform: scale(0.97);
 }
 
@@ -263,12 +287,25 @@
   font-weight: 600;
   line-height: 1.33;
   cursor: pointer;
-  transition: all 0.12s ease-out;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
+}
+
+.theme-segment-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .theme-segment-btn.is-active {
   background: var(--brand-primary);
   color: var(--color-on-primary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-segment-btn:not(.is-active):hover {
+    color: var(--color-text-strong);
+  }
 }
 
 /* 헤더 하단 (위치 + 검색창) */
@@ -344,11 +381,21 @@
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
-  transition: background-color 0.12s ease-out;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
 }
 
-.location-reset-btn:hover:not(:disabled) {
-  background: var(--glass-badge-bg);
+.location-reset-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .location-reset-btn:hover:not(:disabled) {
+    background: var(--glass-badge-bg);
+  }
 }
 
 .location-reset-btn:disabled {
@@ -380,7 +427,9 @@
   border-radius: var(--radius-control);
   background: var(--glass-input-bg);
   border: 1px solid var(--glass-input-border);
-  transition: border-color 0.12s ease-out, box-shadow 0.12s ease-out;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
 }
 
 .search-glass-box:focus-within {
@@ -418,16 +467,27 @@
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
 }
 
 .search-submit-btn {
   color: var(--brand-primary);
 }
 
-.search-clear-btn:hover,
-.search-submit-btn:hover {
-  color: var(--color-text-strong);
-  background: var(--glass-bg-hover);
+.search-clear-btn:active:not(:disabled),
+.search-submit-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .search-clear-btn:hover,
+  .search-submit-btn:hover {
+    color: var(--color-text-strong);
+    background: var(--glass-bg-hover);
+  }
 }
 
 /* 메인 워크스페이스 (기본 1컬럼 문서 스크롤 -> 데스크톱 1024x600 이상 2컬럼 스플릿) */
@@ -440,6 +500,7 @@
   overflow-x: clip;
 }
 
+/* 올리브 틴트 컬럼 레일: 밝은 파치먼트 카드가 깔끔하게 올라가는 컨테이너 */
 .list-column {
   display: flex;
   flex-direction: column;
@@ -447,6 +508,10 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
+  background: var(--surface-low);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-panel);
+  padding: 10px;
 }
 
 .list-scroll-area {
@@ -478,8 +543,15 @@
   z-index: 4;
   height: 72px;
   pointer-events: none;
-  background: linear-gradient(to top, var(--color-bg-base) 8%, transparent 100%);
-  opacity: 0.92;
+  background: linear-gradient(
+    to top,
+    var(--color-bg-base) 0%,
+    color-mix(in srgb, var(--color-bg-base) 84%, transparent) 24%,
+    color-mix(in srgb, var(--color-bg-base) 58%, transparent) 48%,
+    color-mix(in srgb, var(--color-bg-base) 30%, transparent) 72%,
+    color-mix(in srgb, var(--color-bg-base) 10%, transparent) 90%,
+    transparent 100%
+  );
 }
 
 .scroll-hint {
@@ -504,15 +576,26 @@
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
 }
 
-.scroll-hint:hover {
-  background: var(--glass-bg-hover);
-  color: var(--color-text-strong);
+.scroll-hint:active:not(:disabled) {
+  transform: translateX(-50%) scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .scroll-hint:hover {
+    background: var(--glass-bg-hover);
+    color: var(--color-text-strong);
+  }
 }
 
 .scroll-hint svg {
-  animation: scrollHintBounce 1.6s ease-in-out infinite;
+  flex-shrink: 0;
 }
 
 .map-column {
@@ -591,7 +674,7 @@
   font-size: var(--text-title);
   font-weight: 700;
   line-height: 1.5;
-  letter-spacing: -0.1px;
+  letter-spacing: -0.015em;
   color: var(--color-text-strong);
   overflow-wrap: anywhere;
 }
@@ -632,6 +715,16 @@
   z-index: 60;
 }
 
+/* 올리브 컬럼 안에서는 박스 대신 헤어라인 구분선으로 자연스럽게 연결 */
+.list-column .filter-bar {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--glass-border);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 6px 4px 10px;
+}
+
 .filter-summary {
   display: flex;
   flex-direction: column;
@@ -644,7 +737,7 @@
   font-size: 0.9375rem;
   font-weight: 700;
   line-height: 1.47;
-  letter-spacing: -0.1px;
+  letter-spacing: -0.015em;
   color: var(--color-text-strong);
 }
 
@@ -680,12 +773,45 @@
   font-weight: 600;
   line-height: 1.33;
   color: var(--color-text-default);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
+}
+
+.filter-chip-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .filter-chip-btn.is-active {
   background: var(--glass-badge-bg);
   border-color: var(--brand-primary);
   color: var(--glass-badge-text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .filter-chip-btn.is-active:hover:not(:disabled) {
+    background: var(--glass-badge-bg);
+    border-color: var(--brand-primary);
+  }
+}
+
+/* FilterBar.tsx 공유 클래스 계약 */
+.filter-chevron {
+  display: inline-flex;
+  flex-shrink: 0;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.filter-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.dropdown-check-icon {
+  color: var(--brand-primary);
+  display: inline-flex;
+  flex-shrink: 0;
 }
 
 /* 드롭다운 메뉴 */
@@ -710,7 +836,19 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  animation: fadeScaleIn 0.16s ease-out;
+  transform-origin: top right;
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
+}
+
+@starting-style {
+  .dropdown-menu {
+    opacity: 0;
+    transform: scale(0.95);
+  }
 }
 
 .dropdown-menu-sort {
@@ -729,11 +867,15 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  transition: background-color 0.12s ease-out;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 
-.dropdown-item:hover {
-  background: var(--glass-bg-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .dropdown-item:hover {
+    background: var(--glass-bg-hover);
+  }
 }
 
 .dropdown-item.is-selected {
@@ -803,6 +945,7 @@
   font-size: var(--text-body);
   font-weight: 700;
   line-height: 1.43;
+  font-variant-numeric: tabular-nums;
   outline: none;
 }
 
@@ -889,6 +1032,7 @@
   font-weight: 600;
   line-height: 1.33;
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
   max-width: 100%;
 }
 
@@ -911,6 +1055,7 @@
   font-weight: 500;
   line-height: 1.33;
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
   max-width: 100%;
 }
 
@@ -923,7 +1068,7 @@
   font-size: var(--text-title);
   font-weight: 700;
   color: var(--color-text-strong);
-  letter-spacing: -0.1px;
+  letter-spacing: -0.015em;
   line-height: 1.5;
 }
 
@@ -937,11 +1082,13 @@
   color: inherit;
   text-align: left;
   cursor: pointer;
-  transition: color 0.15s ease;
+  transition: color var(--duration-fast) var(--ease-out);
 }
 
-.hospital-name-btn:hover {
-  color: var(--brand-primary);
+@media (hover: hover) and (pointer: fine) {
+  .hospital-name-btn:hover {
+    color: var(--brand-primary);
+  }
 }
 
 .hospital-address-group {
@@ -970,6 +1117,8 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
   align-items: stretch;
   gap: 8px;
+  border-top: 1px solid var(--glass-border-subtle);
+  padding-top: 12px;
 }
 
 .hospital-card-actions .card-phone-btn {
@@ -992,11 +1141,13 @@
   font-size: var(--text-title);
   font-weight: 700;
   line-height: 1.35;
+  letter-spacing: -0.015em;
   color: var(--color-text-strong);
 }
 
 .state-card-body {
   margin: 0;
+  max-width: 65ch;
   font-size: var(--text-body);
   line-height: 1.55;
   color: var(--color-text-subtle);
@@ -1031,7 +1182,7 @@
   border: 3px solid var(--glass-border-subtle);
   border-top-color: var(--brand-primary);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: spin 650ms linear infinite;
 }
 
 /* 병원 카드 스켈레톤 (로딩 중) */
@@ -1043,10 +1194,13 @@
   cursor: default;
 }
 
-.skeleton-card:hover {
-  transform: none;
-  box-shadow: var(--glass-shadow), var(--glass-highlight);
-  border-color: var(--glass-border);
+@media (hover: hover) and (pointer: fine) {
+  .skeleton-card:hover {
+    transform: none;
+    background: var(--glass-bg);
+    box-shadow: var(--glass-shadow), var(--glass-highlight);
+    border-color: var(--glass-border);
+  }
 }
 
 .skeleton-row {
@@ -1068,7 +1222,7 @@
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, transparent, var(--glass-bg-hover), transparent);
-  animation: skeletonShimmer 1.4s ease-in-out infinite;
+  animation: skeletonShimmer 1.4s linear infinite;
 }
 
 .skeleton-line-badge {
@@ -1132,6 +1286,7 @@
 .data-notice-text {
   flex: 1 1 12rem;
   min-width: 0;
+  max-width: 65ch;
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--glass-badge-text);
@@ -1152,7 +1307,7 @@
   border: 2px solid var(--glass-border-subtle);
   border-top-color: var(--brand-primary);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: spin 650ms linear infinite;
   flex-shrink: 0;
 }
 
@@ -1179,7 +1334,19 @@
   border-radius: var(--radius-card);
   max-height: min(320px, 50dvh);
   overflow-y: auto;
-  animation: fadeScaleIn 0.14s ease-out;
+  transform-origin: top center;
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 160ms var(--ease-out);
+}
+
+@starting-style {
+  .search-recent-panel {
+    opacity: 0;
+    transform: scale(0.97);
+  }
 }
 
 .search-recent-header {
@@ -1207,11 +1374,16 @@
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 
-.search-recent-clear:hover {
-  background: var(--glass-bg-hover);
-  color: var(--color-text-strong);
+@media (hover: hover) and (pointer: fine) {
+  .search-recent-clear:hover {
+    background: var(--glass-bg-hover);
+    color: var(--color-text-strong);
+  }
 }
 
 .search-recent-list {
@@ -1239,6 +1411,9 @@
   line-height: 1.43;
   text-align: left;
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 
 .search-recent-item svg {
@@ -1252,10 +1427,16 @@
   white-space: nowrap;
 }
 
-.search-recent-item:hover,
 .search-recent-item:focus-visible {
   background: var(--glass-bg-hover);
   color: var(--color-text-strong);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .search-recent-item:hover {
+    background: var(--glass-bg-hover);
+    color: var(--color-text-strong);
+  }
 }
 
 .search-icon {
@@ -1277,11 +1458,17 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 카드 hover/focus 시 지도 핀과 함께 강조 */
-.hospital-list li:hover .hospital-card,
+/* 카드 focus/hover 시 지도 핀과 함께 강조 */
 .hospital-list li:focus-within .hospital-card {
   border-color: var(--brand-primary);
   box-shadow: var(--glass-shadow-hover);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hospital-list li:hover .hospital-card {
+    border-color: var(--brand-primary);
+    box-shadow: var(--glass-shadow-hover);
+  }
 }
 
 .load-more-btn {
@@ -1369,11 +1556,22 @@
   border-radius: var(--radius-badge);
   background: transparent;
   color: var(--color-text-strong);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
 }
 
-.map-ctrl-btn:hover:not(:disabled) {
-  background: var(--glass-bg-subtle);
-  border-color: transparent;
+.map-ctrl-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .map-ctrl-btn:hover:not(:disabled) {
+    background: var(--glass-bg-subtle);
+    border-color: transparent;
+  }
 }
 
 .map-ctrl-btn.is-locate {
@@ -1400,11 +1598,13 @@
   background: var(--brand-primary);
   border: 2px solid var(--surface-lowest);
   box-shadow: var(--glass-shadow);
-  transition: transform 0.12s ease-out;
+  transition: transform var(--duration-fast) var(--ease-out);
 }
 
-.derm-pin-wrapper--compact:hover .derm-pin-compact {
-  transform: scale(1.22);
+@media (hover: hover) and (pointer: fine) {
+  .derm-pin-wrapper--compact:hover .derm-pin-compact {
+    transform: scale(1.22);
+  }
 }
 
 .derm-pin-wrapper--cluster {
@@ -1429,11 +1629,15 @@
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
 }
 
-.derm-pin-wrapper--cluster:hover .derm-pin-cluster {
-  transform: scale(1.1);
+@media (hover: hover) and (pointer: fine) {
+  .derm-pin-wrapper--cluster:hover .derm-pin-cluster {
+    transform: scale(1.1);
+  }
 }
 
 .derm-pin-cluster--selected {
@@ -1460,7 +1664,9 @@
   box-shadow: var(--glass-shadow);
   transform: translateX(-50%);
   transform-origin: bottom center;
-  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
 }
 
 /* 미선택 핀 상태 점 */
@@ -1595,6 +1801,14 @@
 
 .modal-backdrop::backdrop {
   background: var(--dim);
+  opacity: 1;
+  transition: opacity var(--duration-modal) var(--ease-out);
+}
+
+@starting-style {
+  .modal-backdrop::backdrop {
+    opacity: 0;
+  }
 }
 
 .modal-sheet {
@@ -1602,13 +1816,24 @@
   max-width: 560px;
   max-height: 90dvh;
   overflow-y: auto;
-  border-top-left-radius: 20px;
-  border-top-right-radius: 20px;
+  border-top-left-radius: 18px;
+  border-top-right-radius: 18px;
   padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 16px);
   display: flex;
   flex-direction: column;
   box-shadow: var(--glass-shadow-modal), var(--glass-highlight);
-  animation: sheetSlideUp 0.2s cubic-bezier(0.2, 0, 0, 1);
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    transform var(--duration-sheet) var(--ease-drawer),
+    opacity var(--duration-modal) var(--ease-out);
+}
+
+@starting-style {
+  .modal-sheet {
+    opacity: 0;
+    transform: translateY(100%);
+  }
 }
 
 /* 모바일 하단 시트 드래그 핸들 (데스크톱에서는 숨김) */
@@ -1730,7 +1955,7 @@
   font-size: 1.125rem;
   font-weight: 700;
   color: var(--color-text-strong);
-  letter-spacing: -0.2px;
+  letter-spacing: -0.025em;
   line-height: 1.44;
 }
 
@@ -1841,6 +2066,7 @@
 }
 
 .modal-disclaimer {
+  max-width: 65ch;
   font-size: var(--text-sm);
   color: var(--color-text-subtle);
   text-align: left;
@@ -1878,8 +2104,12 @@
 }
 
 .footer-glass-box {
-  padding: 8px 12px;
-  border-radius: var(--radius-panel);
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--glass-border);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 10px 4px 4px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1922,7 +2152,7 @@
   font-weight: 600;
   line-height: 1.4;
   text-align: left;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--glass-shadow-dropdown);
   pointer-events: auto;
   max-width: 100%;
   display: flex;
@@ -1930,7 +2160,17 @@
   justify-content: center;
   gap: 8px;
   opacity: 1;
-  animation: toastSlideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity var(--duration-toast) var(--ease-out),
+    transform var(--duration-toast) var(--ease-out);
+}
+
+@starting-style {
+  .glass-toast {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
 }
 
 .glass-toast.is-action {
@@ -1955,6 +2195,15 @@
   font-size: 0.8125rem;
   font-weight: 700;
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
+}
+
+.glass-toast-action:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .glass-toast-close {
@@ -1972,13 +2221,20 @@
   cursor: pointer;
   opacity: 0.85;
   transition:
-    opacity 0.12s ease-out,
-    background-color 0.12s ease-out;
+    opacity var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
 }
 
-.glass-toast-close:hover {
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.14);
+.glass-toast-close:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glass-toast-close:hover {
+    opacity: 1;
+    background: color-mix(in srgb, currentColor 14%, transparent);
+  }
 }
 
 .glass-toast-action:focus-visible,
@@ -1986,14 +2242,6 @@
   outline: 2px solid currentColor;
   outline-offset: 2px;
   opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .glass-toast {
-    animation: none;
-    opacity: 1;
-    transform: none;
-  }
 }
 
 /* 태블릿 / 데스크톱 반응형 레이아웃 */
@@ -2081,7 +2329,17 @@
   .modal-sheet {
     border-radius: var(--radius-card);
     padding: 0 0 24px;
-    animation: modalPopIn 0.2s cubic-bezier(0.2, 0, 0, 1);
+    transform-origin: center;
+    transition:
+      transform var(--duration-modal) var(--ease-out),
+      opacity var(--duration-modal) var(--ease-out);
+  }
+
+  @starting-style {
+    .modal-sheet {
+      opacity: 0;
+      transform: scale(0.96);
+    }
   }
 
   .modal-drag-handle {
@@ -2100,7 +2358,7 @@
   .modal-title {
     font-size: 1.5rem;
     line-height: 1.33;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.025em;
   }
 
   .modal-subtitle {
@@ -2271,6 +2529,18 @@
     position: absolute;
   }
 
+  .list-scroll-fade {
+    background: linear-gradient(
+      to top,
+      var(--surface-low) 0%,
+      color-mix(in srgb, var(--surface-low) 84%, transparent) 24%,
+      color-mix(in srgb, var(--surface-low) 58%, transparent) 48%,
+      color-mix(in srgb, var(--surface-low) 30%, transparent) 72%,
+      color-mix(in srgb, var(--surface-low) 10%, transparent) 90%,
+      transparent 100%
+    );
+  }
+
   .map-column {
     display: block;
     height: 100%;
@@ -2286,7 +2556,7 @@
   }
 
   .footer-glass-box {
-    padding: 8px 16px;
+    padding: 10px 4px 4px;
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
@@ -2315,46 +2585,96 @@
   }
 }
 
-/* 터치 기기에서는 탭 후 hover가 고착되지 않도록 hover 스타일을 원복합니다. */
-@media (hover: none), (pointer: coarse) {
-  .glass-card:hover {
+/* 아이콘·배지·로고 마크 찌그러짐 방지 */
+.glass-btn svg,
+.glass-btn-primary svg,
+.view-segment-btn svg,
+.theme-segment-btn svg,
+.theme-toggle-btn svg,
+.location-reset-btn svg,
+.search-clear-btn svg,
+.search-submit-btn svg,
+.scroll-hint svg,
+.glass-toast-close svg,
+.map-ctrl-btn svg,
+.modal-copy-btn svg {
+  flex-shrink: 0;
+}
+
+.modal-icon-btn {
+  flex-shrink: 0;
+}
+
+/* 모션 축소: 이동·스케일·반복 애니메이션만 제거하고 색상/투명도 전환(150ms ease)은 유지 */
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner,
+  .location-spinner {
+    animation: none;
+  }
+
+  .skeleton-line::after {
+    animation: none;
+    display: none;
+  }
+
+  .hub-logo-link,
+  .view-segment-btn,
+  .theme-segment-btn,
+  .theme-toggle-btn,
+  .location-reset-btn,
+  .search-clear-btn,
+  .search-submit-btn,
+  .scroll-hint,
+  .dropdown-item,
+  .hospital-name-btn,
+  .search-recent-clear,
+  .search-recent-item,
+  .map-ctrl-btn,
+  .derm-pin-compact,
+  .derm-pin-cluster,
+  .derm-pin,
+  .filter-chip-btn,
+  .filter-chevron,
+  .glass-toast-action,
+  .glass-toast-close {
+    transition-property: background-color, border-color, color, opacity, box-shadow;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: ease;
+  }
+
+  .dropdown-menu,
+  .search-recent-panel,
+  .glass-toast,
+  .modal-sheet,
+  .modal-backdrop::backdrop {
+    transition-property: opacity, background-color, border-color, color, box-shadow;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: ease;
+  }
+
+  @starting-style {
+    .dropdown-menu,
+    .search-recent-panel,
+    .glass-toast,
+    .modal-sheet {
+      transform: none;
+    }
+  }
+
+  .view-segment-btn:active:not(:disabled),
+  .theme-segment-btn:active:not(:disabled),
+  .theme-toggle-btn:active:not(:disabled),
+  .location-reset-btn:active:not(:disabled),
+  .search-clear-btn:active:not(:disabled),
+  .search-submit-btn:active:not(:disabled),
+  .filter-chip-btn:active:not(:disabled),
+  .glass-toast-action:active:not(:disabled),
+  .glass-toast-close:active:not(:disabled),
+  .map-ctrl-btn:active:not(:disabled) {
     transform: none;
-    background: var(--glass-bg);
-    border-color: var(--glass-border);
-    box-shadow: var(--glass-shadow), var(--glass-highlight);
   }
 
-  .glass-card.is-selected:hover {
-    background: var(--glass-bg-strong);
-    border-color: var(--brand-primary);
-    box-shadow: var(--glass-shadow-hover);
-  }
-
-  .glass-btn:hover:not(:disabled) {
-    background: var(--glass-btn-bg);
-    border-color: var(--glass-btn-border);
-  }
-
-  .glass-btn-primary:hover:not(:disabled) {
-    filter: none;
-    box-shadow: none;
-  }
-
-  .dropdown-item:hover {
-    background: transparent;
-  }
-
-  .hospital-name-btn:hover {
-    color: inherit;
-  }
-
-  .hub-logo-link:hover {
-    transform: none;
-  }
-
-  .skeleton-card:hover {
-    background: var(--glass-bg);
-    border-color: var(--glass-border);
-    box-shadow: var(--glass-shadow), var(--glass-highlight);
+  .scroll-hint:active:not(:disabled) {
+    transform: translateX(-50%);
   }
 }

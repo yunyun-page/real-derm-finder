@@ -59,44 +59,40 @@ input {
   pointer-events: none;
   overflow: hidden;
   background-color: var(--color-bg-base);
-  transition: background-color 0.35s ease;
+  transition: background-color var(--duration-normal) var(--ease-out);
 }
 
-/* 공통 서페이스 (Clean Skin Teal tonal layers, blur/glow 없음) */
+/* 공통 서페이스 (Matcha Parchment tonal layers, blur/glow 없음) */
 .glass-panel {
   background: var(--glass-bg);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow), var(--glass-highlight);
 }
 
 .glass-panel-strong {
   background: var(--glass-bg-strong);
-  backdrop-filter: var(--glass-blur-heavy);
-  -webkit-backdrop-filter: var(--glass-blur-heavy);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow-dropdown), var(--glass-highlight);
 }
 
 .glass-card {
   background: var(--glass-bg);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow), var(--glass-highlight);
   border-radius: var(--radius-card);
   transition:
-    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.2s ease,
-    border-color 0.2s ease,
-    background-color 0.2s ease;
+    background-color var(--duration-normal) var(--ease-out),
+    border-color var(--duration-normal) var(--ease-out),
+    box-shadow var(--duration-normal) var(--ease-out),
+    transform var(--duration-normal) var(--ease-out);
 }
 
-.glass-card:hover {
-  background: var(--glass-bg-hover);
-  box-shadow: var(--glass-shadow-hover);
-  border-color: var(--glass-border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .glass-card:hover {
+    background: var(--glass-bg-hover);
+    box-shadow: var(--glass-shadow-hover);
+    border-color: var(--glass-border-strong);
+  }
 }
 
 .glass-card.is-selected {
@@ -129,15 +125,18 @@ input {
   text-decoration: none;
   box-shadow: var(--glass-highlight);
   transition:
-    transform 0.12s ease-out,
-    background-color 0.12s ease-out,
-    border-color 0.12s ease-out,
-    box-shadow 0.12s ease-out;
+    transform var(--duration-press) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
 }
 
-.glass-btn:hover:not(:disabled) {
-  background: var(--glass-bg-hover);
-  border-color: var(--glass-border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .glass-btn:hover:not(:disabled) {
+    background: var(--glass-bg-hover);
+    border-color: var(--glass-border-strong);
+  }
 }
 
 .glass-btn:active:not(:disabled) {
@@ -167,18 +166,23 @@ input {
   text-decoration: none;
   box-shadow: none;
   transition:
-    transform 0.12s ease-out,
-    opacity 0.12s ease-out,
-    box-shadow 0.12s ease-out;
+    transform var(--duration-press) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
 }
 
-.glass-btn-primary:hover:not(:disabled) {
-  opacity: 0.92;
-  box-shadow: none;
+@media (hover: hover) and (pointer: fine) {
+  .glass-btn-primary:hover:not(:disabled) {
+    opacity: 0.92;
+    box-shadow: none;
+  }
 }
 
 .glass-btn-primary:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 /* 본문 바로가기 링크 (포커스 시에만 뷰포트 좌측 상단에 표시) */
@@ -233,90 +237,10 @@ dialog:focus-visible {
   outline-offset: 2px;
 }
 
-/* backdrop-filter 미지원 브라우저 폴백 */
-@supports not (backdrop-filter: blur(1px)) {
-  .glass-panel,
-  .glass-panel-strong,
-  .glass-card,
-  .glass-pill,
-  .glass-btn {
-    background: var(--glass-bg-fallback);
-  }
-}
-
-/* 애니메이션 키프레임 */
+/* 애니메이션 키프레임 (로딩 인디케이터 전용) */
 @keyframes spin {
   to {
     transform: rotate(360deg);
-  }
-}
-
-@keyframes fadeScaleIn {
-  from {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes modalPopIn {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes sheetSlideUp {
-  from {
-    opacity: 0;
-    transform: translateY(28px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes toastSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes pulseRing {
-  0% {
-    transform: scale(0.75);
-    opacity: 0.7;
-  }
-  70% {
-    transform: scale(2.1);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(2.1);
-    opacity: 0;
-  }
-}
-
-@keyframes scrollHintBounce {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(3px);
   }
 }
 
@@ -329,31 +253,26 @@ dialog:focus-visible {
   }
 }
 
-@keyframes ambientDrift {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  100% {
-    transform: translate3d(28px, 18px, 0) scale(1.06);
-  }
-}
-
 /**
- * 사용자가 "움직임 줄이기"를 설정한 경우 장식용 애니메이션과 전환을 사실상 비활성화합니다.
- * (스피너·펄스·시트/토스트 슬라이드 등은 즉시 최종 상태로 표시)
+ * 모션 축소: 이동·스케일·반복 애니메이션만 제거하고
+ * 색상/투명도 전환(150ms ease)은 부드럽게 유지합니다.
  */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
 
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    transition-delay: 0ms !important;
+  .ambient-bg,
+  .glass-card,
+  .glass-btn,
+  .glass-btn-primary {
+    transition-property: background-color, border-color, color, opacity, box-shadow;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: ease;
+  }
+
+  .glass-btn:active:not(:disabled),
+  .glass-btn-primary:active:not(:disabled) {
+    transform: none;
   }
 }
