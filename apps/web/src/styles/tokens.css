@@ -1,88 +1,102 @@
 /**
- * Clean Skin Teal design tokens — coordinated light and dark themes.
- * Source: Stitch redesign "진짜 피부과 찾기 - Clean Skin Teal"
- * (Porcelain White + Deep Teal / Deep Slate Charcoal + Soft Aqua Mint).
- * No blur / no glow: tonal surfaces and hairline borders carry hierarchy.
+ * Matcha Parchment design tokens — Warm Olive Cream + Moss Green (light)
+ * and Warm Olive Obsidian (dark).
+ *
+ * Surface hierarchy: light parchment cards (#fcfcf8) sit on olive-tinted
+ * columns (#ecece0) over a warm olive cream canvas (#f6f6ee).
+ * Hairline borders and tonal contrast carry depth; no blur or glow.
+ * Motion tokens follow Emil Kowalski design engineering rules.
  */
 
 :root {
-  /* 딥 틸이 선택·포커스·주요 CTA를 맡고, 테라코타는 아주 작은 브랜드 악센트로만 남습니다. */
-  --brand-primary: #005154;
-  --brand-primary-strong: #0f6b6e;
-  --color-on-primary: #ffffff;
-  --brand-secondary: #486364;
-  --brand-tertiary: #6f3b18;
+  /* Brand accents (Moss Green) */
+  --brand-primary: #3f6212;
+  --brand-primary-strong: #324f0e;
+  --color-on-primary: #f6f6ee;
+  --brand-secondary: #55623d;
+  --brand-tertiary: #7c5c2b;
   --brand-gradient: var(--brand-primary);
-  --brand-glow: rgba(0, 81, 84, 0.14);
+  --brand-glow: rgba(63, 98, 18, 0.16);
 
-  --color-text-strong: #181c1c;
-  --color-text-default: #181c1c;
-  --color-text-subtle: #3f4949;
-  --color-text-hint: #5a6464;
-  --color-text-disabled: #a8b0af;
-  --color-text-inverse: #ffffff;
+  /* Typography ink */
+  --color-text-strong: #1e2118;
+  --color-text-default: #1e2118;
+  --color-text-subtle: #646958;
+  --color-text-hint: #6e7361;
+  --color-text-disabled: #a6aa9b;
+  --color-text-inverse: #f6f6ee;
 
-  --color-bg-base: #f7faf9;
+  /* Canvas & tonal surfaces (light) */
+  --color-bg-base: #f6f6ee;
+  --surface-lowest: #fcfcf8;
+  --surface-column: #ecece0;
+  --surface-low: #ecece0;
+  --surface-container: #ecece0;
+  --surface-high: #e4e4d6;
+  --surface-highest: #e2e2d4;
+  --outline: #b8ba9e;
+  --outline-variant: #dadac8;
 
-  /* Tonal surfaces (light) */
-  --surface-lowest: #ffffff;
-  --surface-low: #f1f4f4;
-  --surface-container: #eceeee;
-  --surface-high: #e6e9e8;
-  --surface-highest: #e0e3e3;
-  --outline: #6f7979;
-  --outline-variant: #bec9c8;
+  --glass-bg: #fcfcf8;
+  --glass-bg-strong: #fcfcf8;
+  --glass-bg-subtle: #ecece0;
+  --glass-bg-hover: #f3f3e9;
+  --glass-bg-fallback: #fcfcf8;
 
-  --glass-bg: #ffffff;
-  --glass-bg-strong: #ffffff;
-  --glass-bg-subtle: #f1f4f4;
-  --glass-bg-hover: #eceeee;
-  --glass-bg-fallback: #ffffff;
-
-  --glass-border: #768483;
-  --glass-border-subtle: #d8dbda;
-  --glass-border-strong: #005154;
+  --glass-border: #dadac8;
+  --glass-border-subtle: #e5e5d7;
+  --glass-border-strong: #b8ba9e;
   --glass-highlight: 0 0 0 rgba(0, 0, 0, 0);
 
-  --glass-blur: none;
-  --glass-blur-heavy: none;
-  --glass-shadow: 0 1px 2px rgba(24, 28, 28, 0.06);
-  --glass-shadow-hover: 0 2px 6px rgba(24, 28, 28, 0.09);
-  --glass-shadow-dropdown: 0 4px 16px rgba(24, 28, 28, 0.13);
-  --glass-shadow-modal: 0 8px 24px rgba(24, 28, 28, 0.2);
+  --glass-shadow: 0 1px 2px rgba(30, 33, 24, 0.04);
+  --glass-shadow-hover: 0 3px 10px rgba(30, 33, 24, 0.07);
+  --glass-shadow-dropdown: 0 8px 24px rgba(30, 33, 24, 0.11);
+  --glass-shadow-modal: 0 16px 40px rgba(30, 33, 24, 0.18);
 
-  --glass-input-bg: #f1f4f4;
-  --glass-input-border: #768483;
-  /* 전문의 배지: secondary-container 틴트 */
-  --glass-badge-bg: #cae8e9;
-  --glass-badge-border: #cae8e9;
-  --glass-badge-text: #2e4b4c;
+  --glass-input-bg: #ecece0;
+  --glass-input-border: #dadac8;
 
-  /* 거리 배지: surface-container-low 위 on-surface-variant */
-  --glass-dist-bg: #f1f4f4;
-  --glass-dist-text: #3f4949;
+  /* Specialist certification badge */
+  --glass-badge-bg: #e4ecd4;
+  --glass-badge-border: #d0ddb8;
+  --glass-badge-text: #2b440b;
 
-  --glass-btn-bg: #ffffff;
-  --glass-btn-border: #768483;
-  --glass-btn-text: #181c1c;
+  /* Distance badge */
+  --glass-dist-bg: #ecece0;
+  --glass-dist-text: #4d5342;
+
+  --glass-btn-bg: #fcfcf8;
+  --glass-btn-border: #dadac8;
+  --glass-btn-text: #1e2118;
 
   --color-btn-kakao-bg: #fee500;
   --color-btn-kakao-text: #191919;
   --color-btn-naver-bg: #008037;
   --color-btn-naver-text: #ffffff;
 
-  --color-danger: #ba1a1a;
-  --color-danger-bg: #ffdad6;
-  --color-danger-border: #93000a;
+  --color-danger: #b42318;
+  --color-danger-bg: #fceae8;
+  --color-danger-border: #d97970;
 
-  --dim: rgba(24, 28, 28, 0.5);
-  --toast-bg: #2d3131;
-  --toast-text: #eef1f1;
+  --dim: rgba(30, 33, 24, 0.44);
+  --toast-bg: #1e2118;
+  --toast-text: #f6f6ee;
 
-  --radius-card: 16px;
+  --radius-card: 14px;
   --radius-panel: 12px;
   --radius-control: 8px;
   --radius-badge: 6px;
+
+  /* Motion tokens (Emil Kowalski design engineering) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-press: 160ms;
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+  --duration-modal: 240ms;
+  --duration-sheet: 380ms;
+  --duration-toast: 220ms;
 
   --font-mono: "Spline Sans Mono", "Noto Sans KR", monospace;
 
@@ -94,74 +108,74 @@
 }
 
 :root[data-theme="dark"] {
-  /* 다크에서는 딥 틸 대신 소프트 아쿠아 민트를 주요 색상으로 올립니다. */
-  --brand-primary: #87d3d6;
-  --brand-primary-strong: #9ce9ec;
-  --color-on-primary: #003738;
-  --brand-secondary: #afcccd;
-  --brand-tertiary: #ffb68c;
+  /* Brand accents (Sage Moss Green on Warm Olive Obsidian) */
+  --brand-primary: #a3c962;
+  --brand-primary-strong: #b6d87b;
+  --color-on-primary: #162406;
+  --brand-secondary: #9cb079;
+  --brand-tertiary: #d4b079;
   --brand-gradient: var(--brand-primary);
-  --brand-glow: rgba(135, 211, 214, 0.18);
+  --brand-glow: rgba(163, 201, 98, 0.2);
 
-  --color-text-strong: #e0e3e3;
-  --color-text-default: #e0e3e3;
-  --color-text-subtle: #bec9c8;
-  --color-text-hint: #94a0a0;
-  --color-text-disabled: #5f6a6a;
-  --color-text-inverse: #181c1c;
+  /* Typography ink */
+  --color-text-strong: #efefe6;
+  --color-text-default: #efefe6;
+  --color-text-subtle: #a7ad99;
+  --color-text-hint: #8c937e;
+  --color-text-disabled: #5a604e;
+  --color-text-inverse: #1e2118;
 
-  --color-bg-base: #101414;
+  /* Canvas & tonal surfaces (dark) */
+  --color-bg-base: #141610;
+  --surface-lowest: #23271d;
+  --surface-column: #1c1f17;
+  --surface-low: #1c1f17;
+  --surface-container: #1c1f17;
+  --surface-high: #2b3024;
+  --surface-highest: #32372a;
+  --outline: #4b533f;
+  --outline-variant: #32372a;
 
-  /* Tonal surfaces (dark) */
-  --surface-lowest: #0b0f0f;
-  --surface-low: #181c1c;
-  --surface-container: #1c2020;
-  --surface-high: #272b2b;
-  --surface-highest: #323535;
-  --outline: #889393;
-  --outline-variant: #3f4949;
+  --glass-bg: #23271d;
+  --glass-bg-strong: #23271d;
+  --glass-bg-subtle: #1c1f17;
+  --glass-bg-hover: #2b3024;
+  --glass-bg-fallback: #23271d;
 
-  --glass-bg: #181c1c;
-  --glass-bg-strong: #1c2020;
-  --glass-bg-subtle: #1c2020;
-  --glass-bg-hover: #272b2b;
-  --glass-bg-fallback: #181c1c;
-
-  --glass-border: #697777;
-  --glass-border-subtle: #272b2b;
-  --glass-border-strong: #87d3d6;
+  --glass-border: #32372a;
+  --glass-border-subtle: #282c21;
+  --glass-border-strong: #4b533f;
   --glass-highlight: 0 0 0 rgba(0, 0, 0, 0);
 
-  --glass-blur: none;
-  --glass-blur-heavy: none;
-  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --glass-shadow-hover: 0 2px 6px rgba(0, 0, 0, 0.34);
-  --glass-shadow-dropdown: 0 4px 16px rgba(0, 0, 0, 0.4);
-  --glass-shadow-modal: 0 8px 24px rgba(0, 0, 0, 0.48);
+  --glass-shadow: 0 1px 2px rgba(10, 12, 8, 0.32);
+  --glass-shadow-hover: 0 3px 10px rgba(10, 12, 8, 0.36);
+  --glass-shadow-dropdown: 0 8px 24px rgba(10, 12, 8, 0.44);
+  --glass-shadow-modal: 0 16px 40px rgba(10, 12, 8, 0.52);
 
-  --glass-input-bg: #1c2020;
-  --glass-input-border: #697777;
-  --glass-badge-bg: #304b4c;
-  --glass-badge-border: #304b4c;
-  --glass-badge-text: #b6d2d2;
+  --glass-input-bg: #1c1f17;
+  --glass-input-border: #32372a;
 
-  --glass-dist-bg: #1c2020;
-  --glass-dist-text: #bec9c8;
+  --glass-badge-bg: #283418;
+  --glass-badge-border: #394a24;
+  --glass-badge-text: #cbe39f;
 
-  --glass-btn-bg: #1c2020;
-  --glass-btn-border: #697777;
-  --glass-btn-text: #e0e3e3;
+  --glass-dist-bg: #1c1f17;
+  --glass-dist-text: #b7bea8;
+
+  --glass-btn-bg: #23271d;
+  --glass-btn-border: #32372a;
+  --glass-btn-text: #efefe6;
 
   --color-btn-kakao-bg: #fee500;
   --color-btn-kakao-text: #191919;
   --color-btn-naver-bg: #008037;
   --color-btn-naver-text: #ffffff;
 
-  --color-danger: #ffb4ab;
-  --color-danger-bg: rgba(255, 180, 171, 0.14);
-  --color-danger-border: rgba(255, 180, 171, 0.35);
+  --color-danger: #fca5a5;
+  --color-danger-bg: rgba(252, 165, 165, 0.14);
+  --color-danger-border: rgba(252, 165, 165, 0.34);
 
-  --dim: rgba(5, 8, 8, 0.72);
-  --toast-bg: #e0e3e3;
-  --toast-text: #2d3131;
+  --dim: rgba(10, 12, 8, 0.72);
+  --toast-bg: #efefe6;
+  --toast-text: #1e2118;
 }

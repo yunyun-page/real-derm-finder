@@ -3,10 +3,10 @@
   "title": "Derm Yunyun Portfolio",
   "designSystem": {
     "path": "DESIGN.md",
-    "name": "진짜 피부과 찾기 - Clean Skin Teal",
-    "source": "Stitch canvas DESIGN.md (Porcelain White + Deep Teal / Deep Slate Charcoal + Soft Aqua Mint), synced 2026-12-15"
+    "name": "진짜 피부과 찾기 - Matcha Parchment",
+    "source": "Stitch canvas DESIGN.md (Matcha Parchment: Warm Olive Cream + Moss Green / Warm Olive Obsidian + Emil Kowalski design engineering rules), synced 2026-12-28"
   },
-  "lastSync": "2026-12-15T17:01:37+09:00",
+  "lastSync": "2026-12-28T18:58:00+09:00",
   "redesignScreens": [
     { "file": "screens/finder-desktop-light/FinderDesktopLight.html", "title": "주변 전문의 찾기 — 라이트 (데스크톱)", "route": "/", "deviceType": "DESKTOP", "nodeId": "node_5282420582876978217" },
     { "file": "screens/finder-desktop-dark/FinderDesktopDark.html", "title": "주변 전문의 찾기 — 다크 (데스크톱)", "route": "/", "deviceType": "DESKTOP", "nodeId": "node_10514467886928608801" },
@@ -18,19 +18,14 @@
     { "file": "screens/detail-modal-mobile/DetailModalMobile.html", "title": "병원 상세 모달 — 하단 시트 (모바일)", "route": "/?hospital=<id>", "deviceType": "MOBILE", "nodeId": "node_13544536458946893809" },
     { "file": "screens/detail-modal-mobile-dark/DetailModalMobileDark.html", "title": "병원 상세 모달 — 다크 하단 시트 (모바일)", "route": "/?hospital=<id>", "deviceType": "MOBILE", "nodeId": "node_7329101473932767142" }
   ],
-  "referenceScreens": [
-    { "file": "reference/desktop-list-light.html", "title": "참조: / 데스크톱 목록 (라이트)", "route": "/", "deviceType": "DESKTOP", "viewport": "1440x1000" },
-    { "file": "reference/desktop-list-dark.html", "title": "참조: / 데스크톱 목록 (다크)", "route": "/", "deviceType": "DESKTOP", "viewport": "1440x1000" },
-    { "file": "reference/mobile-list-light.html", "title": "참조: / 모바일 목록 (라이트)", "route": "/", "deviceType": "MOBILE", "viewport": "390x844" },
-    { "file": "reference/mobile-map-sheet.html", "title": "참조: / 모바일 지도 + 하단 시트", "route": "/", "deviceType": "MOBILE", "viewport": "390x844" },
-    { "file": "reference/desktop-detail-modal.html", "title": "참조: /?hospital= 상세 모달 (데스크톱)", "route": "/?hospital=<id>", "deviceType": "DESKTOP", "viewport": "1440x1000" },
-    { "file": "reference/mobile-detail-modal.html", "title": "참조: /?hospital= 상세 모달 (모바일)", "route": "/?hospital=<id>", "deviceType": "MOBILE", "viewport": "390x844" }
+  "referenceAssets": [
+    { "file": "images/matcha-parchment-palette.png", "title": "Matcha Parchment Reference Palette" }
   ],
   "codeFiles": {
     "prefix": "code/apps/web/",
     "count": 20,
     "includes": ["index.html", "package.json", "src/main.tsx", "src/App.tsx", "src/styles/", "src/components/", "src/hooks/", "src/services/hira.ts", "src/utils/location.ts"]
   },
-  "appliedTo": "apps/web/src/styles/tokens.css, base.css, layout.css; apps/web/index.html fonts/theme-color; Header/HospitalCard/HospitalDetailModal/App mobile sheet/InteractiveMap pin styles",
-  "exportedAt": "2026-12-15"
+  "appliedTo": "apps/web/src/styles/tokens.css, base.css, layout.css; apps/web/src/components/InteractiveMap.css, FilterBar.tsx; apps/web/index.html; apps/web/public/manifest.webmanifest, favicon.svg, logo.svg; apps/web/tests/design-rules.test.mjs",
+  "exportedAt": "2026-12-28"
 }
