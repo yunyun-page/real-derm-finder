@@ -7,7 +7,6 @@ import { FilterBar } from './components/FilterBar';
 import { HospitalCard } from './components/HospitalCard';
 import { HospitalCardSkeleton } from './components/HospitalCardSkeleton';
 import type { InteractiveMapHandle } from './components/InteractiveMap';
-import { HospitalDetailModal } from './components/HospitalDetailModal';
 import { Toast } from './components/Toast';
 import { useIsDesktop } from './hooks/useIsDesktop';
 import { useTheme } from './hooks/useTheme';
@@ -37,6 +36,10 @@ import {
 
 const InteractiveMap = lazy(() =>
   import('./components/InteractiveMap').then((mod) => ({ default: mod.InteractiveMap }))
+);
+
+const HospitalDetailModal = lazy(() =>
+  import('./components/HospitalDetailModal').then((mod) => ({ default: mod.HospitalDetailModal }))
 );
 
 function MapPlaceholder() {
@@ -111,6 +114,48 @@ function getInitialDeepLinkHospitalId(): string | null {
   return new URLSearchParams(window.location.search).get('hospital');
 }
 
+interface InitialUrlState {
+  searchQuery: string;
+  radiusKm: number;
+  sortOption: SortOption;
+  viewMode: ViewMode;
+}
+
+function getInitialUrlState(): InitialUrlState {
+  const defaults: InitialUrlState = {
+    searchQuery: '',
+    radiusKm: DEFAULT_RADIUS_KM,
+    sortOption: 'distance',
+    viewMode: 'list',
+  };
+  if (typeof window === 'undefined') return defaults;
+
+  const params = new URLSearchParams(window.location.search);
+  const q = params.get('q');
+  const searchQuery = q ? q.slice(0, 50) : defaults.searchQuery;
+
+  const radiusParam = params.get('radius');
+  const parsedRadius = radiusParam !== null ? Number(radiusParam) : Number.NaN;
+  const radiusKm =
+    Number.isInteger(parsedRadius) && parsedRadius >= 1 && parsedRadius <= 50
+      ? parsedRadius
+      : defaults.radiusKm;
+
+  const sortParam = params.get('sort');
+  const sortOption: SortOption =
+    sortParam === 'distance' || sortParam === 'specialist' || sortParam === 'name'
+      ? sortParam
+      : sortParam === 'specialists'
+        ? 'specialist'
+        : defaults.sortOption;
+
+  const viewParam = params.get('view');
+  const viewMode: ViewMode =
+    viewParam === 'map' || viewParam === 'list' ? viewParam : defaults.viewMode;
+
+  return { searchQuery, radiusKm, sortOption, viewMode };
+}
+
 export function App() {
   const isDesktop = useIsDesktop();
   const isMobileViewport = !isDesktop;
@@ -126,15 +171,19 @@ export function App() {
     handleToastAction,
   } = useToast();
   const listScrollRef = useRef<HTMLDivElement>(null);
+  const listSectionRef = useRef<HTMLElement>(null);
+  const manualLatInputRef = useRef<HTMLInputElement>(null);
 
   const [initialDeepLinkId] = useState<string | null>(getInitialDeepLinkHospitalId);
+  const [initialUrlState] = useState<InitialUrlState>(getInitialUrlState);
+  const initialRadiusRef = useRef<number>(initialUrlState.radiusKm);
   const [fallbackHospitals, setFallbackHospitals] = useState<Hospital[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(initialUrlState.searchQuery);
   // 입력값 자체는 즉시 반영하되, 무거운 전국 필터링은 deferred 값으로 수행합니다.
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const [recentSearches, setRecentSearches] = useState<string[]>(loadRecentSearches);
-  const [sortOption, setSortOption] = useState<SortOption>('distance');
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  const [sortOption, setSortOption] = useState<SortOption>(initialUrlState.sortOption);
+  const [viewMode, setViewMode] = useState<ViewMode>(initialUrlState.viewMode);
 
   const [selectedHospital, setSelectedHospital] = useState<Hospital | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState<boolean>(false);
@@ -146,13 +195,15 @@ export function App() {
   const [locationDenied, setLocationDenied] = useState<boolean>(false);
   const [manualLatInput, setManualLatInput] = useState<string>('');
   const [manualLngInput, setManualLngInput] = useState<string>('');
+  const [manualCoordError, setManualCoordError] = useState<string | null>(null);
+  const [isManualLocationOpen, setIsManualLocationOpen] = useState<boolean>(false);
 
   const [hospitals, setHospitals] = useState<Hospital[]>([]);
   const [isLoadingHospitals, setIsLoadingHospitals] = useState<boolean>(true);
   const [hospitalLoadError, setHospitalLoadError] = useState<string | null>(null);
   const [dataUpdatedAt, setDataUpdatedAt] = useState<string | null>(null);
   const [isFallbackData, setIsFallbackData] = useState<boolean>(false);
-  const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_RADIUS_KM);
+  const [radiusKm, setRadiusKm] = useState<number>(initialUrlState.radiusKm);
   const [showScrollHint, setShowScrollHint] = useState<boolean>(false);
 
   const desktopMapRef = useRef<InteractiveMapHandle | null>(null);
@@ -160,6 +211,18 @@ export function App() {
   const handleHighlightHospital = useCallback((id: string | null) => {
     desktopMapRef.current?.setHighlightedHospital(id);
     mobileMapRef.current?.setHighlightedHospital(id);
+  }, []);
+
+  const focusSearchInput = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      document.querySelector<HTMLInputElement>('.search-glass-input')?.focus();
+    });
+  }, []);
+
+  const focusListSection = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      listSectionRef.current?.focus({ preventScroll: true });
+    });
   }, []);
 
   const requestIdRef = useRef<number>(0);
@@ -203,12 +266,14 @@ export function App() {
   }, [viewMode]);
 
   const handleScrollHintClick = useCallback(() => {
+    const behavior: ScrollBehavior =
+      (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false) ? 'auto' : 'smooth';
     const el = listScrollRef.current;
     if (isContainerScrollMode(el) && el) {
-      el.scrollBy({ top: Math.max(160, Math.round(el.clientHeight * 0.72)), behavior: 'smooth' });
+      el.scrollBy({ top: Math.max(160, Math.round(el.clientHeight * 0.72)), behavior });
       return;
     }
-    window.scrollBy({ top: Math.max(160, Math.round(window.innerHeight * 0.72)), behavior: 'smooth' });
+    window.scrollBy({ top: Math.max(160, Math.round(window.innerHeight * 0.72)), behavior });
   }, []);
 
   // 리스트 영역이나 뷰포트 크기가 바뀌면 스크롤 안내 노출 여부를 다시 계산합니다.
@@ -252,6 +317,31 @@ export function App() {
       // ignore
     }
   }, []);
+
+  // 검색/필터/보기 상태를 URL 쿼리와 동기화합니다. 기본값은 생략하고 hospital 딥링크는 유지합니다.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const params = url.searchParams;
+
+    if (searchQuery.trim()) params.set('q', searchQuery);
+    else params.delete('q');
+
+    if (radiusKm !== DEFAULT_RADIUS_KM) params.set('radius', String(radiusKm));
+    else params.delete('radius');
+
+    if (sortOption !== 'distance') params.set('sort', sortOption);
+    else params.delete('sort');
+
+    if (viewMode !== 'list') params.set('view', viewMode);
+    else params.delete('view');
+
+    const nextSearch = params.toString();
+    const nextUrl = `${url.pathname}${nextSearch ? `?${nextSearch}` : ''}${url.hash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(window.history.state, '', nextUrl);
+    }
+  }, [searchQuery, radiusKm, sortOption, viewMode]);
 
   // 전국 검색/딥링크가 필요한 경우에만 폴백 데이터를 불러옵니다.
   const fallbackLoadRequestedRef = useRef<boolean>(false);
@@ -346,7 +436,7 @@ export function App() {
     fetchNearbyDermatologists(
       DEFAULT_COORDS.lat,
       DEFAULT_COORDS.lng,
-      DEFAULT_RADIUS_KM * 1000,
+      initialRadiusRef.current * 1000,
       initialController.signal
     )
       .then((result) => {
@@ -402,7 +492,7 @@ export function App() {
             fetchNearbyDermatologists(
               latitude,
               longitude,
-              DEFAULT_RADIUS_KM * 1000,
+              initialRadiusRef.current * 1000,
               gpsController.signal
             ),
           ]);
@@ -544,16 +634,31 @@ export function App() {
     fetchedRegionKeysRef.current.clear();
     setHospitalLoadError(null);
     loadHospitals(userCoords.lat, userCoords.lng, radiusKm);
-  }, [loadHospitals, radiusKm, userCoords.lat, userCoords.lng]);
+    focusListSection();
+  }, [focusListSection, loadHospitals, radiusKm, userCoords.lat, userCoords.lng]);
 
-  // 위치 권한 거부 시 수동 좌표 입력 적용
+  // 위치 권한 거부/수동 입력 시 좌표 검증 후 적용
   const handleApplyManualCoords = useCallback(() => {
-    const lat = Number(manualLatInput.trim());
-    const lng = Number(manualLngInput.trim());
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < 33 || lat > 39 || lng < 124 || lng > 132) {
-      showToast('유효한 한국 내 좌표(위도 33~39, 경도 124~132)를 입력해 주세요.');
+    const rawLat = manualLatInput.trim();
+    const rawLng = manualLngInput.trim();
+    const lat = Number(rawLat);
+    const lng = Number(rawLng);
+    if (
+      !rawLat ||
+      !rawLng ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < 33 ||
+      lat > 39 ||
+      lng < 124 ||
+      lng > 132
+    ) {
+      setManualCoordError('유효한 한국 내 좌표(위도 33~39, 경도 124~132)를 입력해 주세요.');
       return;
     }
+    setManualCoordError(null);
+    setLocationDenied(false);
+    setIsManualLocationOpen(false);
     setUserCoords({ lat, lng });
     setHasLocationFix(true);
     void reverseGeocode(lat, lng).then((name) => {
@@ -562,7 +667,7 @@ export function App() {
     loadHospitals(lat, lng, radiusKm);
     setManualLatInput('');
     setManualLngInput('');
-  }, [loadHospitals, manualLatInput, manualLngInput, radiusKm, showToast]);
+  }, [loadHospitals, manualLatInput, manualLngInput, radiusKm]);
 
   // 검색어에서 지역명 감지 시 해당 지역 심평원 데이터 병합 (이미 불러온 지역은 중복 요청 생략)
   useEffect(() => {
@@ -805,6 +910,18 @@ export function App() {
     }
   }, [criteriaKey]);
   const visibleHospitals = filteredHospitals.slice(0, visibleCount);
+  const nextRadius = [5, 10, 20, 50].find((r) => r > radiusKm) ?? null;
+
+  const handleLoadMore = useCallback(() => {
+    const firstNewHospital = filteredHospitals[visibleCount];
+    setVisibleCount((prev) => prev + PAGE_SIZE);
+    if (!firstNewHospital) return;
+    window.requestAnimationFrame(() => {
+      const card = document.getElementById(`hospital-card-${firstNewHospital.id}`);
+      const nameButton = card?.querySelector<HTMLButtonElement>('.hospital-name-btn');
+      (nameButton ?? card)?.focus({ preventScroll: true });
+    });
+  }, [filteredHospitals, visibleCount]);
 
   // 목록 내용이나 로딩 상태가 바뀐 뒤(폰트·카드 렌더 포함) 스크롤 안내를 갱신합니다.
   useEffect(() => {
@@ -849,7 +966,12 @@ export function App() {
           />
 
           <main id="main-content" tabIndex={-1} className={`workspace-grid is-view-${viewMode}`}>
-            <section className="list-column" aria-label="피부과 전문의 병원 목록">
+            <section
+              ref={listSectionRef}
+              tabIndex={-1}
+              className="list-column"
+              aria-label="피부과 전문의 병원 목록"
+            >
               <FilterBar
                 resultCount={filteredHospitals.length}
                 searchQuery={searchQuery}
@@ -857,7 +979,7 @@ export function App() {
                 onSelectRadius={handleSelectRadius}
                 sortOption={sortOption}
                 onSelectSort={setSortOption}
-                onInvalidRadius={showToast}
+                isLoading={isLoadingHospitals}
               />
 
               {/* 모바일 지도 패널: 목록과 분리되어 화면을 채우고, 선택 병원 미리보기를 하단에 표시합니다. */}
@@ -932,6 +1054,7 @@ export function App() {
                   id="panel-list"
                   ref={listScrollRef}
                   className="list-scroll-area"
+                  hidden={!isDesktop && viewMode === 'map'}
                   role={isMobileViewport ? 'tabpanel' : undefined}
                   aria-labelledby={isMobileViewport ? 'tab-list' : undefined}
                   tabIndex={isMobileViewport ? 0 : undefined}
@@ -953,13 +1076,15 @@ export function App() {
                 </div>
               )}
 
-              {/* 위치 미확정/권한 거부 시 기준 좌표와 다음 행동을 지속적으로 안내합니다. */}
-              {!hasLocationFix && !isLocating && (
+              {/* 위치 미확정/권한 거부 또는 사용자가 직접 열었을 때만 기준 좌표와 수동 입력을 안내합니다. */}
+              {((!hasLocationFix && !isLocating) || isManualLocationOpen) && (
                 <div className="glass-panel data-notice location-notice" role="status">
                   <span className="data-notice-text">
                     {locationDenied
                       ? '위치 권한이 없어 서울 중구 기준으로 거리를 표시합니다. 위치를 허용하면 내 주변 순서로 자동 정렬됩니다.'
-                      : '위치가 아직 설정되지 않아 서울 중구 기준으로 거리를 표시합니다. 위치 재설정 또는 지역명 검색을 이용해 보세요.'}
+                      : hasLocationFix
+                        ? '수동 좌표를 입력해 기준 위치를 변경할 수 있습니다.'
+                        : '위치가 아직 설정되지 않아 서울 중구 기준으로 거리를 표시합니다. 위치 재설정 또는 지역명 검색을 이용해 보세요.'}
                   </span>
                   <button
                     type="button"
@@ -968,45 +1093,81 @@ export function App() {
                   >
                     위치 재설정
                   </button>
-                  {locationDenied && (
-                    <div className="manual-coords-box" style={{ marginTop: '8px' }}>
-                      <label htmlFor="manual-lat" className="sr-only">
-                        위도
-                      </label>
-                      <input
-                        id="manual-lat"
-                        type="number"
-                        step="0.0001"
-                        placeholder="위도(예: 37.5665)"
-                        aria-label="수동 위치 위도"
-                        value={manualLatInput}
-                        onChange={(e) => setManualLatInput(e.target.value)}
-                        className="custom-radius-input"
-                        style={{ width: '110px', marginRight: '4px' }}
-                      />
-                      <label htmlFor="manual-lng" className="sr-only">
-                        경도
-                      </label>
-                      <input
-                        id="manual-lng"
-                        type="number"
-                        step="0.0001"
-                        placeholder="경도(예: 126.978)"
-                        aria-label="수동 위치 경도"
-                        value={manualLngInput}
-                        onChange={(e) => setManualLngInput(e.target.value)}
-                        className="custom-radius-input"
-                        style={{ width: '110px', marginRight: '4px' }}
-                      />
-                      <button
-                        type="button"
-                        className="glass-btn-primary"
-                        onClick={handleApplyManualCoords}
-                        aria-label="수동 위치 적용"
-                      >
-                        적용
-                      </button>
-                    </div>
+                  {!locationDenied && (
+                    <button
+                      type="button"
+                      className="glass-btn"
+                      onClick={() => {
+                        const willOpen = !isManualLocationOpen;
+                        setIsManualLocationOpen(willOpen);
+                        setManualCoordError(null);
+                        if (willOpen) {
+                          window.requestAnimationFrame(() => {
+                            manualLatInputRef.current?.focus();
+                          });
+                        }
+                      }}
+                    >
+                      {isManualLocationOpen ? '수동 위치 닫기' : '수동 위치 입력'}
+                    </button>
+                  )}
+                  {(locationDenied || isManualLocationOpen) && (
+                    <>
+                      <div className="manual-coord-form">
+                        <label htmlFor="manual-lat" className="sr-only">
+                          위도
+                        </label>
+                        <input
+                          ref={manualLatInputRef}
+                          id="manual-lat"
+                          type="number"
+                          step="0.0001"
+                          inputMode="decimal"
+                          placeholder="위도(예: 37.5665)"
+                          aria-label="수동 위치 위도"
+                          aria-invalid={Boolean(manualCoordError)}
+                          aria-describedby={manualCoordError ? 'manual-coord-error' : undefined}
+                          value={manualLatInput}
+                          onChange={(e) => {
+                            setManualLatInput(e.target.value);
+                            if (manualCoordError) setManualCoordError(null);
+                          }}
+                          className="manual-coord-input"
+                        />
+                        <label htmlFor="manual-lng" className="sr-only">
+                          경도
+                        </label>
+                        <input
+                          id="manual-lng"
+                          type="number"
+                          step="0.0001"
+                          inputMode="decimal"
+                          placeholder="경도(예: 126.978)"
+                          aria-label="수동 위치 경도"
+                          aria-invalid={Boolean(manualCoordError)}
+                          aria-describedby={manualCoordError ? 'manual-coord-error' : undefined}
+                          value={manualLngInput}
+                          onChange={(e) => {
+                            setManualLngInput(e.target.value);
+                            if (manualCoordError) setManualCoordError(null);
+                          }}
+                          className="manual-coord-input"
+                        />
+                        <button
+                          type="button"
+                          className="glass-btn-primary"
+                          onClick={handleApplyManualCoords}
+                          aria-label="수동 위치 적용"
+                        >
+                          적용
+                        </button>
+                      </div>
+                      {manualCoordError && (
+                        <p id="manual-coord-error" className="manual-coord-error" role="alert">
+                          {manualCoordError}
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
               )}
@@ -1030,7 +1191,7 @@ export function App() {
                   <button
                     type="button"
                     className="glass-btn-primary"
-                                        onClick={handleRetryLoad}
+                    onClick={handleRetryLoad}
                   >
                     다시 시도
                   </button>
@@ -1052,7 +1213,10 @@ export function App() {
                       <button
                         type="button"
                         className="glass-btn-primary"
-                                                onClick={() => setSearchQuery('')}
+                        onClick={() => {
+                          setSearchQuery('');
+                          focusSearchInput();
+                        }}
                       >
                         검색어 초기화
                       </button>
@@ -1063,6 +1227,7 @@ export function App() {
                         onClick={() => {
                           setSearchQuery('');
                           handleSelectRadius(50);
+                          focusListSection();
                         }}
                       >
                         전국(50km)으로 넓혀 다시 검색
@@ -1074,15 +1239,49 @@ export function App() {
                         반경 {radiusKm}km 내 전문의 병원이 없습니다
                       </h2>
                       <p className="state-card-body">
-                        상단 검색 반경({radiusKm}km)을 넓히거나 지역명으로 검색해 보세요.
+                        {nextRadius !== null
+                          ? `상단 검색 반경(${radiusKm}km)을 넓히거나 지역명으로 검색해 보세요.`
+                          : '현재 반경이 최대(50km)입니다. 수동 위치를 입력하거나 기본 반경으로 되돌려 다시 검색해 보세요.'}
                       </p>
-                      <button
-                        type="button"
-                        className="glass-btn-primary"
-                                                onClick={() => handleSelectRadius(10)}
-                      >
-                        반경 10km로 넓히기
-                      </button>
+                      {nextRadius !== null ? (
+                        <button
+                          type="button"
+                          className="glass-btn-primary"
+                          onClick={() => {
+                            handleSelectRadius(nextRadius);
+                            focusListSection();
+                          }}
+                        >
+                          반경 {nextRadius}km로 넓히기
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="glass-btn-primary"
+                            onClick={() => {
+                              setIsManualLocationOpen(true);
+                              setManualCoordError(null);
+                              window.requestAnimationFrame(() => {
+                                manualLatInputRef.current?.focus();
+                              });
+                            }}
+                          >
+                            수동 위치 입력
+                          </button>
+                          <br />
+                          <button
+                            type="button"
+                            className="glass-btn"
+                            onClick={() => {
+                              handleSelectRadius(DEFAULT_RADIUS_KM);
+                              focusListSection();
+                            }}
+                          >
+                            기본 반경({DEFAULT_RADIUS_KM}km)으로 되돌리기
+                          </button>
+                        </>
+                      )}
                     </>
                   )}
                 </div>
@@ -1114,7 +1313,7 @@ export function App() {
                 <button
                   type="button"
                   className="glass-btn load-more-btn"
-                  onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                  onClick={handleLoadMore}
                 >
                   병원 더 보기 ({filteredHospitals.length - visibleCount}곳 남음)
                 </button>
@@ -1180,14 +1379,18 @@ export function App() {
 
         {!isDetailOpen && toastNode}
 
-        <HospitalDetailModal
-          hospital={isDetailOpen ? selectedHospital : null}
-          onCopyAddress={handleCopyAddress}
-          onShareHospital={handleShareHospital}
-          onClose={handleCloseDetail}
-          toast={isDetailOpen ? toastNode : null}
-          triggerRef={detailTriggerRef}
-        />
+        {isDetailOpen && selectedHospital && (
+          <Suspense fallback={null}>
+            <HospitalDetailModal
+              hospital={selectedHospital}
+              onCopyAddress={handleCopyAddress}
+              onShareHospital={handleShareHospital}
+              onClose={handleCloseDetail}
+              toast={toastNode}
+              triggerRef={detailTriggerRef}
+            />
+          </Suspense>
+        )}
       </div>
     </>
   );

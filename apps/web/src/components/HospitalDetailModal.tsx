@@ -30,7 +30,7 @@ export function HospitalDetailModal({
   triggerRef,
 }: HospitalDetailModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -43,7 +43,8 @@ export function HospitalDetailModal({
     if (!dialog.open) {
       dialog.showModal();
     }
-    sheetRef.current?.focus({ preventScroll: true });
+    // 모달이 열리면 병원 이름 제목으로 포커스를 옮겨 스크린리더가 다이얼로그 맥락을 바로 읽도록 합니다.
+    titleRef.current?.focus({ preventScroll: true });
 
     const prevOverflow = document.body.style.overflow;
     const prevScrollX = window.scrollX;
@@ -117,7 +118,6 @@ export function HospitalDetailModal({
       }}
     >
       <div
-        ref={sheetRef}
         tabIndex={-1}
         className="modal-sheet glass-panel-strong"
       >
@@ -136,7 +136,12 @@ export function HospitalDetailModal({
               )}
             </div>
 
-            <h2 id="hospital-modal-title" className="modal-title">
+            <h2
+              ref={titleRef}
+              id="hospital-modal-title"
+              className="modal-title"
+              tabIndex={-1}
+            >
               {hospital.name}
             </h2>
             <div className="modal-subtitle">
@@ -244,6 +249,7 @@ export function HospitalDetailModal({
             >
               <NavigationIcon size={18} />
               <span>카카오맵 길찾기</span>
+              <span className="sr-only"> (새 창에서 열림)</span>
             </a>
 
             <a
@@ -254,6 +260,7 @@ export function HospitalDetailModal({
             >
               <MapIcon size={18} />
               <span>네이버지도 길찾기</span>
+              <span className="sr-only"> (새 창에서 열림)</span>
             </a>
           </div>
 

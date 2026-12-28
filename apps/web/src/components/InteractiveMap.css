@@ -29,3 +29,79 @@
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--surface-lowest);
 }
+
+.map-tile-error-banner {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  left: 14px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 10px 12px;
+  border: 1px solid var(--glass-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-shadow);
+  color: var(--color-text-strong);
+  font-size: var(--text-sm);
+  line-height: var(--lh-body);
+  pointer-events: none;
+}
+
+.map-tile-error-banner > span {
+  min-width: 0;
+}
+
+.map-tile-error-retry {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--brand-primary);
+  border-radius: var(--radius-control);
+  background: var(--brand-primary);
+  color: var(--color-on-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.map-tile-error-retry:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .derm-pin-wrapper--compact::after,
+  .derm-pin-wrapper--cluster::after,
+  .derm-pin::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    transform: translate(-50%, -50%);
+    border: 0;
+    background: transparent;
+    pointer-events: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-tile-error-banner,
+  .map-tile-error-retry {
+    transition: none;
+  }
+}

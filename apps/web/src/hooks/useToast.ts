@@ -10,7 +10,10 @@ export interface ShowToastOptions {
   durationMs?: number;
 }
 
-export function useToast(durationMs = 2400) {
+const DEFAULT_DURATION_MS = 4000;
+const ACTION_DURATION_MS = 8000;
+
+export function useToast(durationMs = DEFAULT_DURATION_MS) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastAction, setToastAction] = useState<ToastAction | null>(null);
   const [toastKey, setToastKey] = useState<number>(0);
@@ -18,7 +21,6 @@ export function useToast(durationMs = 2400) {
   const remainingMsRef = useRef<number>(0);
   const startedAtRef = useRef<number | null>(null);
   const isPausedRef = useRef<boolean>(false);
-  const hasActionRef = useRef<boolean>(false);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -32,7 +34,6 @@ export function useToast(durationMs = 2400) {
     clearTimer();
     remainingMsRef.current = 0;
     isPausedRef.current = false;
-    hasActionRef.current = false;
     setToastMessage(null);
     setToastAction(null);
   }, [clearTimer]);
@@ -40,13 +41,13 @@ export function useToast(durationMs = 2400) {
   const scheduleDismiss = useCallback(
     (delayMs: number) => {
       clearTimer();
+      isPausedRef.current = false;
       startedAtRef.current = Date.now();
       timerRef.current = window.setTimeout(() => {
         timerRef.current = null;
         startedAtRef.current = null;
         remainingMsRef.current = 0;
         isPausedRef.current = false;
-        hasActionRef.current = false;
         setToastMessage(null);
         setToastAction(null);
       }, delayMs);
@@ -58,18 +59,13 @@ export function useToast(durationMs = 2400) {
     (msg: string, options?: ShowToastOptions) => {
       clearTimer();
       const action = options?.action ?? null;
-      hasActionRef.current = action !== null;
       isPausedRef.current = false;
       setToastMessage(msg);
       setToastAction(action);
       setToastKey((prev) => prev + 1);
 
-      if (action) {
-        remainingMsRef.current = 0;
-        return;
-      }
-
-      const nextDuration = options?.durationMs ?? durationMs;
+      // 액션 토스트도 일정 시간 후 자동으로 닫히되, 충분히 긴 시간을 제공하고 hover/focus 중에는 일시정지합니다.
+      const nextDuration = options?.durationMs ?? (action ? ACTION_DURATION_MS : durationMs);
       remainingMsRef.current = nextDuration;
       scheduleDismiss(nextDuration);
     },
@@ -77,7 +73,7 @@ export function useToast(durationMs = 2400) {
   );
 
   const pauseToast = useCallback(() => {
-    if (hasActionRef.current || isPausedRef.current || timerRef.current === null) {
+    if (isPausedRef.current || timerRef.current === null) {
       return;
     }
     const elapsed = startedAtRef.current !== null ? Date.now() - startedAtRef.current : 0;
@@ -87,7 +83,7 @@ export function useToast(durationMs = 2400) {
   }, [clearTimer]);
 
   const resumeToast = useCallback(() => {
-    if (hasActionRef.current || !isPausedRef.current) {
+    if (!isPausedRef.current) {
       return;
     }
     isPausedRef.current = false;
