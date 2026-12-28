@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './InteractiveMap.css';
@@ -91,10 +91,13 @@ function syncHospitalMarkerAccessibility(
 ): HTMLElement | null {
   const el = marker.getElement();
   if (!el) return null;
-  el.setAttribute('role', 'button');
-  el.setAttribute('aria-label', `${hosp.name}, 상세 정보 보기`);
-  el.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-  el.tabIndex = isActiveTabStop ? 0 : -1;
+  if (el.getAttribute('role') !== 'button') el.setAttribute('role', 'button');
+  const label = `${hosp.name}, 상세 정보 보기`;
+  if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
+  const pressed = isSelected ? 'true' : 'false';
+  if (el.getAttribute('aria-pressed') !== pressed) el.setAttribute('aria-pressed', pressed);
+  const tabIndex = isActiveTabStop ? 0 : -1;
+  if (el.tabIndex !== tabIndex) el.tabIndex = tabIndex;
   return el;
 }
 
@@ -106,13 +109,14 @@ function syncClusterMarkerAccessibility(
 ): HTMLElement | null {
   const el = marker.getElement();
   if (!el) return null;
-  el.setAttribute('role', 'button');
-  el.setAttribute(
-    'aria-label',
-    atMaxZoom ? `피부과 ${count}곳 묶음, 병원 선택하기` : `피부과 ${count}곳 묶음, 확대해서 보기`,
-  );
-  el.removeAttribute('aria-pressed');
-  el.tabIndex = isActiveTabStop ? 0 : -1;
+  if (el.getAttribute('role') !== 'button') el.setAttribute('role', 'button');
+  const label = atMaxZoom
+    ? `피부과 ${count}곳 묶음, 병원 선택하기`
+    : `피부과 ${count}곳 묶음, 확대해서 보기`;
+  if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
+  if (el.hasAttribute('aria-pressed')) el.removeAttribute('aria-pressed');
+  const tabIndex = isActiveTabStop ? 0 : -1;
+  if (el.tabIndex !== tabIndex) el.tabIndex = tabIndex;
   return el;
 }
 
@@ -126,6 +130,7 @@ interface InteractiveMarkerItem {
   el: HTMLElement;
   pt: L.Point;
   activate: () => void;
+  syncAccessibility: (isActiveTabStop: boolean) => void;
 }
 
 interface ClusterGroup {
@@ -133,8 +138,6 @@ interface ClusterGroup {
   pt: L.Point;
   latSum: number;
   lngSum: number;
-  hasSelected: boolean;
-  hasHighlighted: boolean;
 }
 
 interface ClusterEntry {
@@ -153,22 +156,31 @@ export function InteractiveMap({
 }: InteractiveMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const clusterLayerRef = useRef<L.LayerGroup | null>(null);
   const markerEntriesRef = useRef<Map<string, MarkerEntry>>(new Map());
   const singletonEntriesRef = useRef<Map<string, MarkerEntry>>(new Map());
   const clusterByHospitalIdRef = useRef<Map<string, ClusterEntry>>(new Map());
+  const renderedMarkersRef = useRef<Map<string, { marker: L.Marker; signature: string }>>(new Map());
+  const lastClusterGroupsRef = useRef<ClusterGroup[]>([]);
+  const clusterActivateRef = useRef<Map<string, () => void>>(new Map());
   const interactiveItemsRef = useRef<InteractiveMarkerItem[]>([]);
   const activeMarkerKeyRef = useRef<string | null>(null);
   const clusterCycleIndexRef = useRef<Map<string, number>>(new Map());
   const clusterWorkerRef = useRef<Worker | null>(null);
   const clusterTokenRef = useRef<number>(0);
   const clusterLoadedKeyRef = useRef<string>('');
+  const clusterQuerySignatureRef = useRef<string>('');
+  const clusterDatasetRevisionRef = useRef<number>(0);
+  const tileErrorCountRef = useRef<number>(0);
+  const [tileError, setTileError] = useState(false);
   const userMarkerRef = useRef<L.Marker | null>(null);
   const onSelectRef = useRef(onSelectHospital);
   const initialFocusRef = useRef(focusCoords);
   const selectedHospitalIdRef = useRef<string | null>(selectedHospital?.id ?? null);
   const highlightedHospitalIdRef = useRef<string | null>(null);
+  const selectedHospitalId = selectedHospital?.id;
 
   const applyMarkerVisual = useCallback(
     (entry: MarkerEntry, variant: PinVariant, align: PinAlign): boolean => {
@@ -200,8 +212,8 @@ export function InteractiveMap({
   }, [onSelectHospital]);
 
   useEffect(() => {
-    selectedHospitalIdRef.current = selectedHospital?.id ?? null;
-  }, [selectedHospital]);
+    selectedHospitalIdRef.current = selectedHospitalId ?? null;
+  }, [selectedHospitalId]);
 
   useImperativeHandle(
     ref,
@@ -256,30 +268,57 @@ export function InteractiveMap({
 
       const selectedId = selectedHospitalIdRef.current;
       const highlightedId = highlightedHospitalIdRef.current;
+      const nextInteractiveItems: InteractiveMarkerItem[] = [];
+      const nextRenderedKeys = new Set<string>();
+      const maxZoom = map.getMaxZoom();
+      const atMaxZoom = map.getZoom() >= maxZoom;
+      const singletonList: { entry: MarkerEntry; pt: L.Point; isSelected: boolean }[] = [];
 
-    // 2. 클러스터 레이어 초기화 및 개별/클러스터 마커 분류
-    clusterLayer.clearLayers();
-    singletonEntriesRef.current.clear();
-    clusterByHospitalIdRef.current.clear();
+      singletonEntriesRef.current.clear();
+      clusterByHospitalIdRef.current.clear();
 
-    const nextInteractiveItems: InteractiveMarkerItem[] = [];
-    const maxZoom = map.getMaxZoom();
-    const atMaxZoom = map.getZoom() >= maxZoom;
-    const singletonList: { entry: MarkerEntry; pt: L.Point; isSelected: boolean }[] = [];
+      for (const group of groups) {
+        const currentHasSelected = group.entries.some((entry) => entry.hosp.id === selectedId);
+        const currentHasHighlighted =
+          currentHasSelected || group.entries.some((entry) => entry.hosp.id === highlightedId);
 
-    for (const group of groups) {
-      if (group.entries.length === 1) {
-        const entry = group.entries[0];
-        if (!markersLayer.hasLayer(entry.marker)) {
-          entry.marker.addTo(markersLayer);
+        if (group.entries.length === 1) {
+          const entry = group.entries[0];
+          const key = `hosp:${entry.hosp.id}`;
+          const isSelected = currentHasSelected;
+          const signature = [
+            entry.hosp.name,
+            entry.hosp.lat,
+            entry.hosp.lng,
+            isSelected,
+            entry.hosp.id === highlightedId,
+          ].join('|');
+          nextRenderedKeys.add(key);
+
+          const latLng = entry.marker.getLatLng();
+          if (latLng.lat !== entry.hosp.lat || latLng.lng !== entry.hosp.lng) {
+            entry.marker.setLatLng([entry.hosp.lat, entry.hosp.lng]);
+          }
+          if (!markersLayer.hasLayer(entry.marker)) {
+            entry.marker.addTo(markersLayer);
+          }
+
+          const rendered = renderedMarkersRef.current.get(key);
+          if (!rendered) {
+            renderedMarkersRef.current.set(key, { marker: entry.marker, signature });
+          } else if (rendered.marker !== entry.marker) {
+            rendered.marker.remove();
+            rendered.marker = entry.marker;
+            rendered.signature = signature;
+          } else {
+            rendered.signature = signature;
+          }
+
+          singletonEntriesRef.current.set(entry.hosp.id, entry);
+          singletonList.push({ entry, pt: group.pt, isSelected });
+          continue;
         }
-        singletonEntriesRef.current.set(entry.hosp.id, entry);
-        singletonList.push({
-          entry,
-          pt: group.pt,
-          isSelected: entry.hosp.id === selectedId,
-        });
-      } else {
+
         // 클러스터에 속한 개별 병원 마커 숨기기
         for (const entry of group.entries) {
           if (markersLayer.hasLayer(entry.marker)) {
@@ -294,6 +333,7 @@ export function InteractiveMap({
           .map((e) => e.hosp.id)
           .sort()
           .join(',')}`;
+        nextRenderedKeys.add(clusterKey);
 
         const activateCluster = () => {
           const currentMap = mapRef.current;
@@ -320,79 +360,132 @@ export function InteractiveMap({
             currentMap.setView(bounds.getCenter(), targetZoom, { animate });
           }
         };
+        clusterActivateRef.current.set(clusterKey, activateCluster);
 
-        const isClusterActive = group.hasSelected || group.hasHighlighted;
-        const clusterMarker = L.marker([centerLat, centerLng], {
-          icon: createClusterIcon(count, isClusterActive),
-          zIndexOffset: isClusterActive ? 550 : 300,
-        });
-        clusterMarker.on('click', activateCluster);
-        clusterMarker.addTo(clusterLayer);
+        const isClusterActive = currentHasSelected || currentHasHighlighted;
+        const signature = `${count}|${atMaxZoom}|${isClusterActive}`;
+        const existingCluster = renderedMarkersRef.current.get(clusterKey);
+        const clusterMarker =
+          existingCluster?.marker ??
+          L.marker([centerLat, centerLng], {
+            icon: createClusterIcon(count, isClusterActive),
+            zIndexOffset: isClusterActive ? 550 : 300,
+          });
+
+        if (existingCluster) {
+          const latLng = clusterMarker.getLatLng();
+          if (latLng.lat !== centerLat || latLng.lng !== centerLng) {
+            clusterMarker.setLatLng([centerLat, centerLng]);
+          }
+          if (existingCluster.signature !== signature) {
+            clusterMarker.setIcon(createClusterIcon(count, isClusterActive));
+            clusterMarker.setZIndexOffset(isClusterActive ? 550 : 300);
+            existingCluster.signature = signature;
+          }
+          if (!clusterLayer.hasLayer(clusterMarker)) {
+            clusterMarker.addTo(clusterLayer);
+          }
+        } else {
+          clusterMarker.on('click', () => {
+            clusterActivateRef.current.get(clusterKey)?.();
+          });
+          clusterMarker.addTo(clusterLayer);
+          renderedMarkersRef.current.set(clusterKey, { marker: clusterMarker, signature });
+        }
 
         for (const entry of group.entries) {
           clusterByHospitalIdRef.current.set(entry.hosp.id, {
             marker: clusterMarker,
-            hasSelected: group.hasSelected,
+            hasSelected: currentHasSelected,
           });
         }
 
-        const el = syncClusterMarkerAccessibility(clusterMarker, count, atMaxZoom, false);
+        const el = clusterMarker.getElement();
         if (el) {
           nextInteractiveItems.push({
             key: clusterKey,
             el,
             pt: group.pt,
-            activate: activateCluster,
+            activate: () => clusterActivateRef.current.get(clusterKey)?.(),
+            syncAccessibility: (isActiveTabStop) => {
+              syncClusterMarkerAccessibility(clusterMarker, count, atMaxZoom, isActiveTabStop);
+            },
           });
         }
       }
-    }
 
-    // 개별(싱글톤) 마커에 대해서만 baseVariant/baseAlign 계산 및 하이라이트 재적용
-    relayoutBaseMarkers(
-      singletonEntriesRef.current,
-      map.getSize(),
-      selectedId,
-      highlightedId,
-      (lat, lng) => map.latLngToContainerPoint([lat, lng]),
-      applyMarkerVisual,
-    );
-
-    for (const { entry, pt, isSelected } of singletonList) {
-      const el = syncHospitalMarkerAccessibility(entry.marker, entry.hosp, isSelected, false);
-      if (el) {
-        nextInteractiveItems.push({
-          key: `hosp:${entry.hosp.id}`,
-          el,
-          pt,
-          activate: () => onSelectRef.current(entry.hosp),
-        });
+      // 결과에서 사라진 키의 마커만 제거하고 나머지는 재사용합니다.
+      for (const [key, rendered] of renderedMarkersRef.current) {
+        if (nextRenderedKeys.has(key)) continue;
+        rendered.marker.remove();
+        renderedMarkersRef.current.delete(key);
+        if (key.startsWith('cluster:')) {
+          clusterActivateRef.current.delete(key);
+        }
       }
+
+      // 개별(싱글톤) 마커에 대해서만 baseVariant/baseAlign 계산 및 하이라이트 재적용
+      relayoutBaseMarkers(
+        singletonEntriesRef.current,
+        map.getSize(),
+        selectedId,
+        highlightedId,
+        (lat, lng) => map.latLngToContainerPoint([lat, lng]),
+        applyMarkerVisual,
+      );
+
+      for (const { entry, pt, isSelected } of singletonList) {
+        const el = entry.marker.getElement();
+        if (el) {
+          nextInteractiveItems.push({
+            key: `hosp:${entry.hosp.id}`,
+            el,
+            pt,
+            activate: () => onSelectRef.current(entry.hosp),
+            syncAccessibility: (isActiveTabStop) => {
+              syncHospitalMarkerAccessibility(entry.marker, entry.hosp, isSelected, isActiveTabStop);
+            },
+          });
+        }
+      }
+
+      // 3. 읽기 순서(위→아래, 왼→오른) 정렬 및 로빙 tabindex 동기화
+      nextInteractiveItems.sort((a, b) => {
+        const rowDiff = Math.round(a.pt.y / 24) - Math.round(b.pt.y / 24);
+        return rowDiff !== 0 ? rowDiff : a.pt.x - b.pt.x;
+      });
+
+      interactiveItemsRef.current = nextInteractiveItems;
+
+      let activeKey = activeMarkerKeyRef.current;
+      if (!activeKey || !nextInteractiveItems.some((item) => item.key === activeKey)) {
+        const selectedItem = selectedId
+          ? nextInteractiveItems.find(
+              (item) => item.key === `hosp:${selectedId}` || item.key.includes(selectedId),
+            )
+          : undefined;
+        activeKey = selectedItem?.key ?? nextInteractiveItems[0]?.key ?? null;
+      }
+      activeMarkerKeyRef.current = activeKey;
+
+      // 활성 탭 정지를 먼저 지정해 모든 마커가 일시적으로 -1이 되는 프레임이 생기지 않게 합니다.
+      const activeItem = nextInteractiveItems.find((item) => item.key === activeKey);
+      activeItem?.syncAccessibility(true);
+      for (const item of nextInteractiveItems) {
+        if (item.key !== activeKey) {
+          item.syncAccessibility(false);
+        }
+      }
+    },
+    [applyMarkerVisual],
+  );
+
+  // 선택만 변경된 경우 워커 쿼리 없이 캐시된 그룹의 선택 상태를 다시 적용합니다.
+  useEffect(() => {
+    if (lastClusterGroupsRef.current.length > 0) {
+      applyClusterGroups(lastClusterGroupsRef.current);
     }
-
-    // 3. 읽기 순서(위→아래, 왼→오른) 정렬 및 로빙 tabindex 동기화
-    nextInteractiveItems.sort((a, b) => {
-      const rowDiff = Math.round(a.pt.y / 24) - Math.round(b.pt.y / 24);
-      return rowDiff !== 0 ? rowDiff : a.pt.x - b.pt.x;
-    });
-
-    interactiveItemsRef.current = nextInteractiveItems;
-
-    let activeKey = activeMarkerKeyRef.current;
-    if (!activeKey || !nextInteractiveItems.some((item) => item.key === activeKey)) {
-      const selectedItem = selectedId
-        ? nextInteractiveItems.find(
-            (item) => item.key === `hosp:${selectedId}` || item.key.includes(selectedId),
-          )
-        : undefined;
-      activeKey = selectedItem?.key ?? nextInteractiveItems[0]?.key ?? null;
-    }
-    activeMarkerKeyRef.current = activeKey;
-
-    for (const item of nextInteractiveItems) {
-      item.el.tabIndex = item.key === activeKey ? 0 : -1;
-    }
-  }, [applyMarkerVisual]);
+  }, [selectedHospitalId, applyClusterGroups]);
 
   const handleClusterMessage = useCallback((event: MessageEvent) => {
     const data = event.data as {
@@ -410,8 +503,6 @@ export function InteractiveMap({
     const map = mapRef.current;
     if (!map) return;
 
-    const selectedId = selectedHospitalIdRef.current;
-    const highlightedId = highlightedHospitalIdRef.current;
     const entriesMap = markerEntriesRef.current;
     const groups: ClusterGroup[] = [];
 
@@ -430,14 +521,11 @@ export function InteractiveMap({
         const entry = id ? entriesMap.get(id) : undefined;
         if (!entry) continue;
         const pt = map.latLngToContainerPoint([entry.hosp.lat, entry.hosp.lng]);
-        const isSelected = entry.hosp.id === selectedId;
         groups.push({
           entries: [entry],
           pt,
           latSum: entry.hosp.lat,
           lngSum: entry.hosp.lng,
-          hasSelected: isSelected,
-          hasHighlighted: isSelected || entry.hosp.id === highlightedId,
         });
         continue;
       }
@@ -460,22 +548,15 @@ export function InteractiveMap({
       const centerLat = latSum / count;
       const centerLng = lngSum / count;
       const pt = map.latLngToContainerPoint([centerLat, centerLng]);
-      let hasSelected = false;
-      let hasHighlighted = false;
-      for (const entry of entries) {
-        if (entry.hosp.id === selectedId) hasSelected = true;
-        if (entry.hosp.id === highlightedId) hasHighlighted = true;
-      }
       groups.push({
         entries,
         pt,
         latSum,
         lngSum,
-        hasSelected,
-        hasHighlighted: hasSelected || hasHighlighted,
       });
     }
 
+    lastClusterGroupsRef.current = groups;
     applyClusterGroups(groups);
   }, [applyClusterGroups]);
 
@@ -494,7 +575,13 @@ export function InteractiveMap({
           handleClusterMessage(event);
         };
         worker.onerror = () => {
-          clusterWorkerRef.current = null;
+          worker.terminate();
+          if (clusterWorkerRef.current === worker) {
+            clusterWorkerRef.current = null;
+          }
+          clusterLoadedKeyRef.current = '';
+          clusterQuerySignatureRef.current = '';
+          clusterTokenRef.current += 1;
         };
       } catch {
         return;
@@ -507,23 +594,36 @@ export function InteractiveMap({
     if (selectedHospital && !visibleHospitals.some((h) => h.id === selectedHospital.id)) {
       visibleHospitals.push(selectedHospital);
     }
-    const visibleKey = visibleHospitals.map((h) => h.id).join(',');
-    if (clusterLoadedKeyRef.current !== visibleKey) {
-      clusterLoadedKeyRef.current = visibleKey;
-      worker.postMessage({
-        type: 'load',
-        hospitals: visibleHospitals.map((h) => ({ id: h.id, name: h.name, lat: h.lat, lng: h.lng })),
-      });
+    const workerHospitals = visibleHospitals.map((h) => ({
+      id: h.id,
+      name: h.name,
+      lat: h.lat,
+      lng: h.lng,
+    }));
+    const datasetKey = JSON.stringify(
+      workerHospitals.slice().sort((a, b) => a.id.localeCompare(b.id)),
+    );
+    if (clusterLoadedKeyRef.current !== datasetKey) {
+      clusterLoadedKeyRef.current = datasetKey;
+      clusterDatasetRevisionRef.current += 1;
+      clusterQuerySignatureRef.current = '';
+      lastClusterGroupsRef.current = [];
+      clusterTokenRef.current += 1;
+      worker.postMessage({ type: 'load', hospitals: workerHospitals });
     }
 
     const bounds = map.getBounds();
     const bbox: [number, number, number, number] = [
-      bounds.getWest(),
-      bounds.getSouth(),
-      bounds.getEast(),
-      bounds.getNorth(),
+      Math.round(bounds.getWest() * 10000) / 10000,
+      Math.round(bounds.getSouth() * 10000) / 10000,
+      Math.round(bounds.getEast() * 10000) / 10000,
+      Math.round(bounds.getNorth() * 10000) / 10000,
     ];
     const zoom = Math.round(map.getZoom());
+    const querySignature = `${bbox.join(',')}|${zoom}|${clusterDatasetRevisionRef.current}`;
+    if (clusterQuerySignatureRef.current === querySignature) return;
+
+    clusterQuerySignatureRef.current = querySignature;
     clusterTokenRef.current += 1;
     const token = clusterTokenRef.current;
     worker.postMessage({ type: 'query', bbox, zoom, token });
@@ -540,7 +640,11 @@ export function InteractiveMap({
     relayoutMarkersRef.current();
   }, []);
 
-
+  const retryTileLoad = useCallback(() => {
+    tileErrorCountRef.current = 0;
+    setTileError(false);
+    tileLayerRef.current?.redraw();
+  }, []);
 
   // 지도 초기화 (StrictMode 안전 마운트/해제)
   // triggerRelayout는 빈 deps로 안정적이므로 의존성 배열에 포함하지 않습니다.
@@ -550,6 +654,8 @@ export function InteractiveMap({
     const markerEntries = markerEntriesRef.current;
     const singletonEntries = singletonEntriesRef.current;
     const clusterByHospitalId = clusterByHospitalIdRef.current;
+    const renderedMarkers = renderedMarkersRef.current;
+    const clusterActivate = clusterActivateRef.current;
 
     const map = L.map(el, {
       center: [initialFocusRef.current.lat, initialFocusRef.current.lng],
@@ -558,10 +664,26 @@ export function InteractiveMap({
       attributionControl: true,
     });
 
-    L.tileLayer(OSM_TILES, {
+    tileErrorCountRef.current = 0;
+    setTileError(false);
+    const tileLayer = L.tileLayer(OSM_TILES, {
       attribution: TILE_ATTRIBUTION,
       maxZoom: 19,
-    }).addTo(map);
+    });
+    const handleTileError = () => {
+      tileErrorCountRef.current += 1;
+      if (window.navigator.onLine === false || tileErrorCountRef.current >= 3) {
+        setTileError(true);
+      }
+    };
+    const handleTileLoad = () => {
+      tileErrorCountRef.current = 0;
+      setTileError(false);
+    };
+    tileLayer.on('tileerror', handleTileError);
+    tileLayer.on('tileload', handleTileLoad);
+    tileLayer.addTo(map);
+    tileLayerRef.current = tileLayer;
 
     const markersLayer = L.layerGroup().addTo(map);
     const clusterLayer = L.layerGroup().addTo(map);
@@ -640,6 +762,9 @@ export function InteractiveMap({
       map.off('zoomend', triggerRelayout);
       map.off('moveend', triggerRelayout);
       resizeObserver.disconnect();
+      tileLayer.off('tileerror', handleTileError);
+      tileLayer.off('tileload', handleTileLoad);
+      tileLayerRef.current = null;
       map.remove();
       mapRef.current = null;
       markersLayerRef.current = null;
@@ -647,12 +772,17 @@ export function InteractiveMap({
       markerEntries.clear();
       singletonEntries.clear();
       clusterByHospitalId.clear();
+      renderedMarkers.clear();
+      clusterActivate.clear();
+      lastClusterGroupsRef.current = [];
       interactiveItemsRef.current = [];
       activeMarkerKeyRef.current = null;
       userMarkerRef.current = null;
       clusterWorkerRef.current?.terminate();
       clusterWorkerRef.current = null;
       clusterLoadedKeyRef.current = '';
+      clusterQuerySignatureRef.current = '';
+      tileErrorCountRef.current = 0;
     };
   }, [triggerRelayout]);
 
@@ -746,24 +876,42 @@ export function InteractiveMap({
       entry.marker.addTo(layer);
       syncHospitalMarkerAccessibility(entry.marker, hosp, hosp.id === selectedHospital?.id, false);
       markerEntriesRef.current.set(hosp.id, entry);
+      renderedMarkersRef.current.set(`hosp:${hosp.id}`, {
+        marker: entry.marker,
+        signature: [
+          hosp.name,
+          hosp.lat,
+          hosp.lng,
+          hosp.id === selectedHospital?.id,
+          hosp.id === highlightedHospitalIdRef.current,
+        ].join('|'),
+      });
     }
 
     for (const [id, entry] of markerEntriesRef.current) {
       if (!visibleIds.has(id)) {
         layer.removeLayer(entry.marker);
         markerEntriesRef.current.delete(id);
+        const rendered = renderedMarkersRef.current.get(`hosp:${id}`);
+        if (rendered?.marker === entry.marker) {
+          renderedMarkersRef.current.delete(`hosp:${id}`);
+        }
       }
     }
 
     relayoutMarkers();
   }, [hospitals, selectedHospital, relayoutMarkers]);
 
-  // 선택된 병원 변경 시 부드럽게 이동
+  // 선택된 병원 변경 시 부드럽게 이동 (객체 참조가 아니라 좌표 원시값만 의존)
+  const selectedHospitalLat = selectedHospital?.lat;
+  const selectedHospitalLng = selectedHospital?.lng;
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !selectedHospital) return;
-    map.panTo([selectedHospital.lat, selectedHospital.lng], { animate: shouldAnimateMap() });
-  }, [selectedHospital]);
+    if (!map || selectedHospitalId == null || selectedHospitalLat == null || selectedHospitalLng == null) {
+      return;
+    }
+    map.panTo([selectedHospitalLat, selectedHospitalLng], { animate: shouldAnimateMap() });
+  }, [selectedHospitalId, selectedHospitalLat, selectedHospitalLng]);
 
   const displayedCount = hospitals.length;
   const pillText = `지도 위 핀을 눌러 상세 확인 · ${displayedCount}곳`;
@@ -815,6 +963,15 @@ export function InteractiveMap({
         role="region"
         aria-label={mapRegionLabel}
       />
+
+      {tileError && (
+        <div className="map-tile-error-banner" role="status" aria-live="polite" aria-atomic="true">
+          <span>지도를 불러오지 못했습니다. 네트워크 상태를 확인해 주세요.</span>
+          <button type="button" className="map-tile-error-retry" onClick={retryTileLoad}>
+            다시 시도
+          </button>
+        </div>
+      )}
 
       <div className="map-overlay-pill glass-pill">{pillText}</div>
     </div>

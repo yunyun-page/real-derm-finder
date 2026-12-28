@@ -15,7 +15,8 @@ interface FilterBarProps {
   onSelectRadius: (km: number) => void;
   sortOption: SortOption;
   onSelectSort: (option: SortOption) => void;
-  onInvalidRadius: (msg: string) => void;
+  isLoading?: boolean;
+  onInvalidRadius?: (msg: string) => void;
 }
 
 export function FilterBar({
@@ -25,7 +26,7 @@ export function FilterBar({
   onSelectRadius,
   sortOption,
   onSelectSort,
-  onInvalidRadius,
+  isLoading = false,
 }: FilterBarProps) {
   const [isRadiusMenuOpen, setIsRadiusMenuOpen] = useState(false);
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
@@ -130,14 +131,12 @@ export function FilterBar({
     if (Number.isNaN(val) || val <= 0) {
       const msg = '1 이상의 반경(km) 숫자를 입력해 주세요.';
       setCustomRadiusError(msg);
-      onInvalidRadius(msg);
       customInputRef.current?.focus();
       return;
     }
     if (val > 50) {
       const msg = '검색 반경은 최대 50km까지 가능합니다.';
       setCustomRadiusError(msg);
-      onInvalidRadius(msg);
       customInputRef.current?.focus();
       return;
     }
@@ -163,13 +162,23 @@ export function FilterBar({
       <div className="filter-summary">
         <h2 className="filter-title">
           {titleText}
-          <span className="filter-count" aria-hidden="true">
-            {resultCount}곳
+          <span
+            className="filter-count"
+            aria-hidden="true"
+            aria-busy={isLoading ? 'true' : undefined}
+          >
+            {isLoading ? '불러오는 중' : `${resultCount}곳`}
           </span>
         </h2>
         {/* 검색·필터 변경 시 결과 수를 스크린리더에 알립니다. */}
-        <span className="sr-only" role="status" aria-live="polite">
-          {titleText} 검색 결과 {resultCount}곳
+        <span
+          className="sr-only"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          aria-busy={isLoading ? 'true' : undefined}
+        >
+          {isLoading ? `${titleText} 불러오는 중` : `${titleText} 검색 결과 ${resultCount}곳`}
         </span>
         <div className="filter-subtitle">{subtitleText}</div>
       </div>
@@ -216,7 +225,13 @@ export function FilterBar({
 
             {isRadiusMenuOpen && (
               <>
-                <div className="dropdown-backdrop" onClick={closeRadiusMenu} />
+                <div
+                  className="dropdown-backdrop"
+                  onClick={() => {
+                    closeRadiusMenu();
+                    radiusTriggerRef.current?.focus();
+                  }}
+                />
                 <div
                   ref={radiusMenuRef}
                   id="radius-menu"
@@ -367,7 +382,13 @@ export function FilterBar({
 
           {isSortMenuOpen && (
             <>
-              <div className="dropdown-backdrop" onClick={() => setIsSortMenuOpen(false)} />
+              <div
+                className="dropdown-backdrop"
+                onClick={() => {
+                  setIsSortMenuOpen(false);
+                  sortTriggerRef.current?.focus();
+                }}
+              />
               <div
                 ref={sortMenuRef}
                 id="sort-menu"

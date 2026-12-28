@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { type Hospital, sanitizePhoneForTel } from '@real-derm-finder/shared';
 import { formatDistance } from '../utils/location';
 import { PhoneIcon } from './icons';
@@ -13,10 +14,20 @@ export function HospitalCard({
   isSelected,
   onSelect,
 }: HospitalCardProps) {
+  const nameButtonRef = useRef<HTMLButtonElement>(null);
+
+  // 카드 표면을 클릭해도 포커스를 카드의 이름 버튼에 남겨, 모달 닫힘 시 포커스가 body로 떨어지지 않게 합니다.
+  const handleCardSelect = () => {
+    if (document.activeElement !== nameButtonRef.current) {
+      nameButtonRef.current?.focus({ preventScroll: true });
+    }
+    onSelect(hospital);
+  };
+
   return (
     <article
       className={`glass-card hospital-card ${isSelected ? 'is-selected' : ''}`}
-      onClick={() => onSelect(hospital)}
+      onClick={handleCardSelect}
     >
       <div className="hospital-card-top">
         <div className="hospital-card-badges">
@@ -34,12 +45,14 @@ export function HospitalCard({
 
       <h3 className="hospital-name">
         <button
+          ref={nameButtonRef}
           type="button"
           className="hospital-name-btn"
           aria-haspopup="dialog"
+          aria-current={isSelected ? 'true' : undefined}
           onClick={(e) => {
             e.stopPropagation();
-            onSelect(hospital);
+            handleCardSelect();
           }}
         >
           {hospital.name}
@@ -69,8 +82,10 @@ export function HospitalCard({
           className="glass-btn-primary card-detail-btn"
           aria-label={`${hospital.name} 상세 진료 정보`}
           aria-haspopup="dialog"
+          aria-current={isSelected ? 'true' : undefined}
           onClick={(e) => {
             e.stopPropagation();
+            e.currentTarget.focus({ preventScroll: true });
             onSelect(hospital);
           }}
         >

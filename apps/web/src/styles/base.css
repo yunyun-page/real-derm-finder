@@ -51,6 +51,14 @@ input {
   font-size: inherit;
 }
 
+:where(button:not(:disabled), [role="button"], a[href]) {
+  touch-action: manipulation;
+}
+
+:where(button:not(:disabled)) {
+  cursor: pointer;
+}
+
 /* 단색 배경 (장식용 글로우 오브 제거) */
 .ambient-bg {
   position: fixed;
@@ -188,9 +196,9 @@ input {
 /* 본문 바로가기 링크 (포커스 시에만 뷰포트 좌측 상단에 표시) */
 .skip-link {
   position: fixed;
-  top: 12px;
-  left: 12px;
-  z-index: 2000;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  z-index: var(--z-skip-link);
   width: 1px;
   height: 1px;
   margin: -1px;

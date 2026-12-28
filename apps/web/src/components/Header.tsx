@@ -219,7 +219,7 @@ export function Header({
           type="button"
           role="tab"
           aria-selected={viewMode === 'map'}
-          aria-controls={viewMode === 'map' ? 'panel-map' : undefined}
+          aria-controls="panel-map"
           tabIndex={viewMode === 'map' ? 0 : -1}
           className={`view-segment-btn ${viewMode === 'map' ? 'is-active' : ''}`}
           onClick={() => onViewModeChange('map')}
@@ -236,7 +236,12 @@ export function Header({
               <MapPinIcon size={16} />
             </span>
             <span className="location-label">현재 위치</span>
-            <span className={`location-value ${isLocating ? 'is-locating' : ''}`}>
+            <span
+              className={`location-value ${isLocating ? 'is-locating' : ''}`}
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+            >
               {isLocating ? '위치 측정 중...' : locationName}
             </span>
           </div>
@@ -297,6 +302,7 @@ export function Header({
               placeholder="병원명·지역·도로명 검색"
               aria-label="피부과 전문의 병원 또는 지역 검색"
               autoComplete="off"
+              enterKeyHint="search"
               value={searchQuery}
               onFocus={() => {
                 if (skipNextFocusOpenRef.current) {

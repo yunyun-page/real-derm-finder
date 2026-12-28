@@ -1,4 +1,4 @@
-import { useEffect, useRef, type FocusEvent, type KeyboardEvent } from 'react';
+import { useRef, type FocusEvent, type KeyboardEvent } from 'react';
 import type { ToastAction } from '../hooks/useToast';
 import { CloseIcon } from './icons';
 
@@ -23,25 +23,6 @@ export function Toast({
 }: ToastProps) {
   const isHoveredRef = useRef(false);
   const isFocusedRef = useRef(false);
-
-  useEffect(() => {
-    if (!message) {
-      isHoveredRef.current = false;
-      isFocusedRef.current = false;
-      return;
-    }
-
-    const handleWindowKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        onDismiss();
-      }
-    };
-
-    window.addEventListener('keydown', handleWindowKeyDown, true);
-    return () => window.removeEventListener('keydown', handleWindowKeyDown, true);
-  }, [message, onDismiss]);
 
   const handleMouseEnter = () => {
     isHoveredRef.current = true;
