@@ -526,6 +526,55 @@
   padding-right: 2px;
 }
 
+.list-scroll-area::-webkit-scrollbar,
+.modal-sheet::-webkit-scrollbar,
+.search-recent-panel::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.list-scroll-area::-webkit-scrollbar-track,
+.modal-sheet::-webkit-scrollbar-track,
+.search-recent-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.list-scroll-area::-webkit-scrollbar-thumb,
+.modal-sheet::-webkit-scrollbar-thumb,
+.search-recent-panel::-webkit-scrollbar-thumb {
+  background-color: var(--glass-border);
+  border-radius: 9999px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .list-scroll-area::-webkit-scrollbar-thumb:hover,
+  .modal-sheet::-webkit-scrollbar-thumb:hover,
+  .search-recent-panel::-webkit-scrollbar-thumb:hover {
+    background-color: var(--glass-border-strong);
+  }
+}
+
+.list-scroll-area::-webkit-scrollbar-thumb:active,
+.modal-sheet::-webkit-scrollbar-thumb:active,
+.search-recent-panel::-webkit-scrollbar-thumb:active {
+  background-color: var(--color-text-hint);
+}
+
+.list-scroll-area::-webkit-scrollbar-corner,
+.modal-sheet::-webkit-scrollbar-corner,
+.search-recent-panel::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .list-scroll-area,
+  .modal-sheet,
+  .search-recent-panel {
+    scrollbar-width: thin;
+    scrollbar-color: var(--glass-border) transparent;
+  }
+}
+
 /* 병원 리스트 스크롤 안내 (문서 스크롤에서는 fixed, 데스크톱 스플릿에서는 absolute) */
 .list-scroll-shell {
   position: relative;
@@ -2522,6 +2571,7 @@
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
+    padding-right: 4px;
   }
 
   .list-scroll-fade,
