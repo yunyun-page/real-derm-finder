@@ -147,15 +147,8 @@ export function Header({
             <h1 className="brand-heading">
               <a href="/" className="brand-link" draggable={false}>
                 <span className="brand-title">진짜 피부과 찾기</span>
-                <span className="brand-cert-badge">심평원 인증 데이터</span>
               </a>
             </h1>
-            <p className="brand-subtitle">
-              <span className="brand-subtitle-desktop">
-                건강보험심사평가원 등록 피부과 전문의 의원만 안내합니다
-              </span>
-              <span className="brand-subtitle-mobile">심평원 인증 전문의 의원</span>
-            </p>
           </div>
         </div>
 
