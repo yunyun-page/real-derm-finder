@@ -502,11 +502,12 @@
   min-height: 0;
   overflow-y: visible;
   overflow-x: clip;
+  scroll-padding-top: 8px;
   scroll-padding-bottom: 84px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding-right: 2px;
+  padding: 6px 4px 12px;
 }
 
 .list-scroll-area::-webkit-scrollbar,
@@ -2655,7 +2656,7 @@
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
-    padding-right: 4px;
+    padding: 6px 6px 12px 4px;
   }
 
   .list-scroll-fade,
