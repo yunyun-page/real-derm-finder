@@ -43,7 +43,7 @@ export function useTheme() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.style.colorScheme = theme;
-    const themeColor = theme === 'dark' ? '#141610' : '#f6f6ee';
+    const themeColor = theme === 'dark' ? '#0b1519' : '#ecfeff';
     document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
       meta.setAttribute('content', themeColor);
       meta.removeAttribute('media');

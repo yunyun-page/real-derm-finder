@@ -4,7 +4,7 @@
   function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.style.colorScheme = theme;
-    var themeColor = theme === 'dark' ? '#141610' : '#f6f6ee';
+    var themeColor = theme === 'dark' ? '#0b1519' : '#ecfeff';
     var metas = document.querySelectorAll('meta[name="theme-color"]');
     for (var i = 0; i < metas.length; i++) {
       metas[i].setAttribute('content', themeColor);

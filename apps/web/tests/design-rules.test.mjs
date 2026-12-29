@@ -16,9 +16,9 @@ const LOGO_SVG = 'public/logo.svg';
 
 const CSS_FILES = [TOKEN_CSS, BASE_CSS, LAYOUT_CSS, INTERACTIVE_MAP_CSS];
 
-const MATCHA_PARCHMENT_HEX = ['#f6f6ee', '#ecece0', '#dadac8', '#1e2118', '#646958', '#3f6212'];
+const NEW_DESIGN_SYSTEM_HEX = ['#0891b2', '#059669', '#ecfeff', '#164e63', '#e8f1f6', '#a5f3fc'];
 
-const LEGACY_CLEAN_SKIN_TEAL_HEX = ['#005154', '#87d3d6', '#f7faf9', '#86cfcb'];
+const LEGACY_MATCHA_PARCHMENT_HEX = ['#f6f6ee', '#ecece0', '#3f6212', '#141610', '#a3c962'];
 
 const DECORATIVE_LOOP_KEYFRAMES = ['scrollHintBounce', 'pulseRing', 'ambientDrift'];
 
@@ -37,7 +37,7 @@ function readCssWithoutComments(relativePath) {
 function assertIncludesHex(css, hex, label) {
   assert.ok(
     css.toLowerCase().includes(hex.toLowerCase()),
-    `${label}: expected Matcha Parchment token ${hex} to exist`
+    `${label}: expected design-system token ${hex} to exist`
   );
 }
 
@@ -50,23 +50,24 @@ function assertCssTokenValue(css, tokenName, expectedValuePattern, label) {
   assert.ok(regex.test(css), `${label}: expected ${tokenName} to match ${expectedValuePattern}`);
 }
 
-describe('Matcha Parchment theme & Emil Kowalski design rules', () => {
-  it('defines the Matcha Parchment reference palette in tokens.css', () => {
+describe('ui-ux-pro-max Neumorphism Calm Cyan design system & motion rules', () => {
+  it('defines the MASTER.md Calm Cyan + Health Green palette in tokens.css', () => {
     const tokens = readCssWithoutComments(TOKEN_CSS);
 
-    for (const hex of MATCHA_PARCHMENT_HEX) {
+    for (const hex of NEW_DESIGN_SYSTEM_HEX) {
       assertIncludesHex(tokens, hex, TOKEN_CSS);
     }
   });
 
-  it('defines Matcha Parchment dark-mode background and accent tokens in tokens.css', () => {
+  it('defines dark-mode background and accent tokens in tokens.css', () => {
     const tokens = readCssWithoutComments(TOKEN_CSS);
 
-    assertIncludesHex(tokens, '#141610', `${TOKEN_CSS} dark-mode background`);
-    assertIncludesHex(tokens, '#a3c962', `${TOKEN_CSS} dark-mode accent`);
+    assertIncludesHex(tokens, '#0b1519', `${TOKEN_CSS} dark-mode background`);
+    assertIncludesHex(tokens, '#22d3ee', `${TOKEN_CSS} dark-mode primary`);
+    assertIncludesHex(tokens, '#34d399', `${TOKEN_CSS} dark-mode accent`);
   });
 
-  it('removes legacy Clean Skin Teal hex codes from theme stylesheets and static assets', () => {
+  it('removes legacy Matcha Parchment hex codes from theme stylesheets and static assets', () => {
     const files = new Map([
       [TOKEN_CSS, readCssWithoutComments(TOKEN_CSS)],
       [INDEX_HTML, readWebFile(INDEX_HTML)],
@@ -77,16 +78,16 @@ describe('Matcha Parchment theme & Emil Kowalski design rules', () => {
 
     for (const [relativePath, content] of files) {
       const lowerContent = content.toLowerCase();
-      for (const hex of LEGACY_CLEAN_SKIN_TEAL_HEX) {
+      for (const hex of LEGACY_MATCHA_PARCHMENT_HEX) {
         assert.ok(
           !lowerContent.includes(hex.toLowerCase()),
-          `${relativePath}: legacy Clean Skin Teal hex ${hex} must not remain`
+          `${relativePath}: legacy Matcha Parchment hex ${hex} must not remain`
         );
       }
     }
   });
 
-  it('defines Emil Kowalski shared motion curve tokens in tokens.css', () => {
+  it('defines shared motion curve tokens in tokens.css', () => {
     const tokens = readCssWithoutComments(TOKEN_CSS);
 
     assertCssTokenValue(
