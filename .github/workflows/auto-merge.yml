@@ -14,25 +14,43 @@ jobs:
   auto-merge:
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      length(github.event.workflow_run.pull_requests) > 0
+      (github.event.workflow_run.event == 'pull_request' ||
+        (github.event.workflow_run.event == 'workflow_dispatch' &&
+          github.event.workflow_run.head_branch != 'main')) &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
-      PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      EVENT_PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number || '' }}
     steps:
       - name: Check PR eligibility, squash merge, and trigger deploy CI
         run: |
+          PR_NUMBER="$EVENT_PR_NUMBER"
+          if [ -z "$PR_NUMBER" ]; then
+            PR_NUMBER="$(gh api "repos/${{ github.repository }}/commits/${HEAD_SHA}/pulls" --jq '[.[] | select(.state == "open" and .base.ref == "main")] | .[0].number // empty')"
+          fi
+
+          if [ -z "$PR_NUMBER" ]; then
+            echo "No open PR targeting main for $HEAD_SHA"
+            exit 0
+          fi
+
           META=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" \
-            --json state,isDraft,baseRefName,mergeStateStatus)
+            --json state,isDraft,baseRefName,mergeStateStatus,headRefOid)
           STATE=$(echo "$META" | jq -r '.state')
           IS_DRAFT=$(echo "$META" | jq -r '.isDraft')
           BASE=$(echo "$META" | jq -r '.baseRefName')
           MERGE_STATE=$(echo "$META" | jq -r '.mergeStateStatus')
+          ACTUAL_SHA=$(echo "$META" | jq -r '.headRefOid')
 
           if [ "$STATE" != "OPEN" ] || [ "$IS_DRAFT" = "true" ] || [ "$BASE" != "main" ]; then
             echo "Skip PR #$PR_NUMBER (state=$STATE, isDraft=$IS_DRAFT, base=$BASE)"
+            exit 0
+          fi
+
+          if [ "$ACTUAL_SHA" != "$HEAD_SHA" ]; then
+            echo "Skip PR #$PR_NUMBER because head SHA changed ($HEAD_SHA -> $ACTUAL_SHA)"
             exit 0
           fi
 
@@ -41,5 +59,5 @@ jobs:
             exit 0
           fi
 
-          gh pr merge "$PR_NUMBER" --repo "${{ github.repository }}" --squash --delete-branch
+          gh pr merge "$PR_NUMBER" --repo "${{ github.repository }}" --squash --delete-branch --match-head-commit "$HEAD_SHA"
           gh workflow run ci.yml --repo "${{ github.repository }}" --ref main
