@@ -26,13 +26,13 @@
   gap: 12px;
 }
 
-/* 헤더 패널: 차분한 파치먼트 표면 + 1px 헤어라인 */
+/* 헤더 패널: Soft UI Neumorphic raised surface */
 .glass-header {
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow), var(--glass-highlight);
   border-radius: var(--radius-panel);
-  padding: 12px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -305,6 +305,7 @@
   border-radius: var(--radius-control);
   background: var(--glass-bg-subtle);
   border: 1px solid var(--glass-border);
+  box-shadow: var(--neu-shadow-inset);
   min-height: 44px;
 }
 
@@ -317,7 +318,7 @@
 }
 
 .location-icon {
-  color: var(--brand-primary);
+  color: var(--brand-primary-ink);
   display: flex;
   align-items: center;
   flex-shrink: 0;
@@ -343,7 +344,7 @@
 }
 
 .location-value.is-locating {
-  color: var(--brand-primary);
+  color: var(--brand-primary-ink);
 }
 
 .location-reset-btn {
@@ -352,7 +353,7 @@
   border: none;
   border-radius: var(--radius-control);
   background: transparent;
-  color: var(--brand-primary);
+  color: var(--brand-primary-ink);
   font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1.4;
@@ -407,6 +408,7 @@
   border-radius: var(--radius-control);
   background: var(--glass-input-bg);
   border: 1px solid var(--glass-input-border);
+  box-shadow: var(--neu-shadow-inset);
   transition:
     border-color var(--duration-fast) var(--ease-out),
     box-shadow var(--duration-fast) var(--ease-out);
@@ -414,7 +416,7 @@
 
 .search-glass-box:focus-within {
   border-color: var(--brand-primary);
-  box-shadow: 0 0 0 2px var(--brand-glow);
+  box-shadow: var(--neu-shadow-inset), 0 0 0 3px var(--brand-glow);
 }
 
 .search-glass-input {
@@ -454,7 +456,7 @@
 }
 
 .search-submit-btn {
-  color: var(--brand-primary);
+  color: var(--brand-primary-ink);
 }
 
 .search-clear-btn:active:not(:disabled),
@@ -480,7 +482,7 @@
   overflow-x: clip;
 }
 
-/* 올리브 틴트 컬럼 레일: 밝은 파치먼트 카드가 깔끔하게 올라가는 컨테이너 */
+/* Cool cyan recessed column rail: soft white Neumorphic cards sit cleanly on top */
 .list-column {
   display: flex;
   flex-direction: column;
@@ -488,10 +490,11 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
-  background: var(--surface-low);
+  background: var(--surface-column);
   border: 1px solid var(--glass-border);
+  box-shadow: var(--neu-shadow-inset);
   border-radius: var(--radius-panel);
-  padding: 10px;
+  padding: 12px;
 }
 
 .list-scroll-area {
@@ -771,7 +774,7 @@
 }
 
 .filter-count {
-  color: var(--brand-primary);
+  color: var(--brand-primary-ink);
   margin-left: 4px;
   font-family: var(--font-mono);
   font-size: 0.8125rem;
@@ -838,7 +841,7 @@
 }
 
 .dropdown-check-icon {
-  color: var(--brand-primary);
+  color: var(--brand-primary-ink);
   display: inline-flex;
   flex-shrink: 0;
 }
@@ -932,7 +935,7 @@
 
 .dropdown-item.is-selected .dropdown-item-label {
   font-weight: 700;
-  color: var(--brand-primary);
+  color: var(--brand-primary-ink);
 }
 
 .dropdown-item-desc {
@@ -1152,7 +1155,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .hospital-name-btn:hover {
-    color: var(--brand-primary);
+    color: var(--brand-primary-ink);
   }
 }
 
@@ -1650,7 +1653,7 @@
 }
 
 .map-ctrl-btn.is-locate {
-  color: var(--brand-primary);
+  color: var(--brand-primary-ink);
 }
 
 /* 커스텀 핀 */
@@ -2116,7 +2119,7 @@
 }
 
 .modal-tel-value {
-  color: var(--brand-primary);
+  color: var(--brand-primary-ink);
   font-family: var(--font-mono);
   font-weight: 500;
   font-size: var(--text-sm);
