@@ -59,7 +59,7 @@ const DEFAULT_RADIUS_KM = 3;
 
 const PAGE_SIZE = 20;
 
-const FALLBACK_SNAPSHOT_DATE = '2026.11.03';
+const FALLBACK_SNAPSHOT_DATE = '2027.01.01';
 
 const RECENT_SEARCH_KEY = 'rdf_recent_searches';
 const MAX_RECENT_SEARCHES = 5;
